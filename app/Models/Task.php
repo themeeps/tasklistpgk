@@ -1,0 +1,94 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\TaskPriority;
+use App\Enums\TaskStatus;
+use App\Enums\TaskType;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Task extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'project_id', 'number', 'title', 'description', 'type', 'priority', 'status',
+        'assignee_id', 'reporter_id', 'due_date', 'position',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'type' => TaskType::class,
+            'priority' => TaskPriority::class,
+            'status' => TaskStatus::class,
+            'due_date' => 'date',
+        ];
+    }
+
+    /** Inside a project, tasks are addressed by number: /projects/TL/tasks/12 */
+    public function getRouteKeyName(): string
+    {
+        return 'number';
+    }
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
+
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assignee_id');
+    }
+
+    public function reporter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reporter_id');
+    }
+
+    public function comments(): HasMany
+    {
+        return $this->hasMany(Comment::class)->oldest();
+    }
+
+    /** Jira-style key such as "TL-12". */
+    public function getKeyLabelAttribute(): string
+    {
+        return $this->project->key.'-'.$this->number;
+    }
+
+    public function isOverdue(): bool
+    {
+        return $this->due_date !== null
+            && $this->status !== TaskStatus::Done
+            && $this->due_date->isBefore(today());
+    }
+
+    /** Apply the backlog filters from the query string. */
+    public function scopeFilter(Builder $query, array $filters): Builder
+    {
+        return $query
+            ->when($filters['q'] ?? null, function (Builder $q, string $search) {
+                $q->where(function (Builder $q) use ($search) {
+                    // whereLike is case-insensitive on every database (ILIKE on PostgreSQL).
+                    $q->whereLike('title', "%{$search}%")
+                        ->orWhereLike('description', "%{$search}%");
+                    // "12" or "TL-12" also matches the task number.
+                    if (preg_match('/^(?:[A-Za-z]+-)?(\d+)$/', trim($search), $m)) {
+                        $q->orWhere('number', (int) $m[1]);
+                    }
+                });
+            })
+            ->when($filters['status'] ?? null, fn (Builder $q, $v) => $q->where('status', $v))
+            ->when($filters['type'] ?? null, fn (Builder $q, $v) => $q->where('type', $v))
+            ->when($filters['priority'] ?? null, fn (Builder $q, $v) => $q->where('priority', $v))
+            ->when($filters['assignee'] ?? null, function (Builder $q, $v) {
+                $v === 'none' ? $q->whereNull('assignee_id') : $q->where('assignee_id', $v);
+            });
+    }
+}
