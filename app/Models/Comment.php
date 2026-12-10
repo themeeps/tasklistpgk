@@ -16,6 +16,7 @@ class Comment extends Model
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        // The author may have been deleted; their comment stays.
+        return $this->belongsTo(User::class)->withDefault(['name' => 'User dihapus']);
     }
 }

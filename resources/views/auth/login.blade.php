@@ -26,5 +26,5 @@
         </div>
         <button class="btn btn-primary btn-lg w-100">Masuk</button>
     </form>
-    <p class="text-center text-muted mt-4 mb-0">Belum punya akun? <a href="{{ route('register') }}" class="fw-semibold text-decoration-none">Daftar</a></p>
+    <p class="text-center text-muted small mt-4 mb-0">Belum punya akun? Hubungi administrator untuk dibuatkan.</p>
 @endsection

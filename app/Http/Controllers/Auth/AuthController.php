@@ -3,13 +3,15 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
+/**
+ * Sign in and out. There is no public sign-up: superadmins create accounts
+ * in "Kelola user" (Admin\UserController), or with "php artisan user:create".
+ */
 class AuthController extends Controller
 {
     public function showLogin(): View
@@ -38,33 +40,6 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         return redirect()->intended(route('dashboard'));
-    }
-
-    public function showRegister(): View
-    {
-        return view('auth.register');
-    }
-
-    public function register(Request $request): RedirectResponse
-    {
-        $request->merge(['username' => mb_strtolower(trim((string) $request->input('username')))]);
-
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'username' => ['required', 'string', 'min:3', 'max:30', 'regex:/^[a-z0-9_.]+$/', 'unique:users,username'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'confirmed', Password::min(8)],
-        ], [
-            'username.regex' => 'Username hanya boleh huruf kecil, angka, titik, dan garis bawah (_).',
-            'username.unique' => 'Username ini sudah dipakai.',
-        ]);
-
-        $user = User::create($data);
-
-        Auth::login($user);
-        $request->session()->regenerate();
-
-        return redirect()->route('dashboard')->with('success', 'Akun berhasil dibuat. Selamat datang!');
     }
 
     public function logout(Request $request): RedirectResponse

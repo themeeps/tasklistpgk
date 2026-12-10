@@ -1,13 +1,14 @@
 -- =====================================================================
--- Tasklist (Laravel 12) - struktur tabel + data contoh untuk PostgreSQL
+-- ITMS (Laravel 12) - struktur tabel + akun superadmin untuk PostgreSQL
 --
 -- Cara pakai di DBeaver:
---   1. Buat database kosong bernama "tasklist" (klik kanan Databases > Create New Database).
---   2. Buka SQL Editor yang tersambung ke database "tasklist".
+--   1. Buat database kosong bernama "db_itms" (klik kanan Databases > Create New Database).
+--   2. Buka SQL Editor yang tersambung ke database "db_itms".
 --   3. Jalankan seluruh skrip ini dengan Execute SQL Script (Alt+X).
 --
 -- PERINGATAN: skrip ini menghapus lalu membuat ulang semua tabel aplikasi.
--- Login demo: demo@example.com atau username "demo" / password   (juga rina / password)
+-- Akun awal: Ali Akbar (superadmin) - login "ali" atau ali@pgk.local, password "password".
+--   GANTI password ini setelah login pertama.
 -- =====================================================================
 
 DROP TABLE IF EXISTS comments, tasks, project_user, projects, sessions, password_reset_tokens,
@@ -26,7 +27,8 @@ CREATE TABLE users (
     id                BIGSERIAL PRIMARY KEY,
     name              VARCHAR(255) NOT NULL,
     username          VARCHAR(30) NOT NULL,   -- huruf kecil; bisa dipakai untuk login selain email
-    email             VARCHAR(255) NOT NULL,
+    role              VARCHAR(20) NOT NULL DEFAULT 'staff',  -- superadmin | manager | supervisor | staff
+    email            VARCHAR(255) NOT NULL,
     email_verified_at TIMESTAMP(0) WITHOUT TIME ZONE NULL,
     password          VARCHAR(255) NOT NULL,
     remember_token    VARCHAR(100) NULL,
@@ -35,6 +37,7 @@ CREATE TABLE users (
     CONSTRAINT users_email_unique UNIQUE (email),
     CONSTRAINT users_username_unique UNIQUE (username)
 );
+CREATE INDEX users_role_index ON users (role);
 
 CREATE TABLE password_reset_tokens (
     email      VARCHAR(255) PRIMARY KEY,
@@ -134,9 +137,9 @@ CREATE TABLE tasks (
     description TEXT NULL,
     type        VARCHAR(20) NOT NULL DEFAULT 'task',    -- task | bug | story
     priority    VARCHAR(20) NOT NULL DEFAULT 'medium',  -- lowest | low | medium | high | highest
-    status      VARCHAR(20) NOT NULL DEFAULT 'todo',    -- todo | in_progress | in_review | done
+    status      VARCHAR(20) NOT NULL DEFAULT 'todo',    -- todo | in_progress | in_review | done | take_out (dibatalkan)
     assignee_id BIGINT NULL REFERENCES users (id) ON DELETE SET NULL,
-    reporter_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    reporter_id BIGINT NULL CONSTRAINT tasks_reporter_id_foreign REFERENCES users (id) ON DELETE SET NULL,  -- NULL = user dihapus
     due_date    DATE NULL,
     position    INTEGER NOT NULL DEFAULT 0,             -- urutan kartu di kolom board
     created_at  TIMESTAMP(0) WITHOUT TIME ZONE NULL,
@@ -148,7 +151,7 @@ CREATE INDEX tasks_project_id_status_position_index ON tasks (project_id, status
 CREATE TABLE comments (
     id         BIGSERIAL PRIMARY KEY,
     task_id    BIGINT NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
-    user_id    BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    user_id    BIGINT NULL CONSTRAINT comments_user_id_foreign REFERENCES users (id) ON DELETE SET NULL,  -- NULL = user dihapus
     body       TEXT NOT NULL,
     created_at TIMESTAMP(0) WITHOUT TIME ZONE NULL,
     updated_at TIMESTAMP(0) WITHOUT TIME ZONE NULL
@@ -164,40 +167,15 @@ INSERT INTO migrations (id, migration, batch) VALUES
     (3, '0001_01_01_000002_create_jobs_table', 1),
     (4, '2026_12_07_000001_create_projects_table', 1),
     (5, '2026_12_07_000002_create_tasks_table', 1),
-    (6, '2026_12_08_000001_add_username_to_users_table', 1);
+    (6, '2026_12_08_000001_add_username_to_users_table', 1),
+    (7, '2026_12_08_000002_add_role_to_users_table', 1),
+    (8, '2026_12_08_000003_keep_history_when_user_deleted', 1);
 
--- Password kedua akun: "password" (hash bcrypt)
-INSERT INTO users (id, name, username, email, email_verified_at, password, created_at, updated_at) VALUES
-    (1, 'Demo User',   'demo', 'demo@example.com', '2026-12-07 01:12:15', '$2y$12$aDqw0up5bJLCr0mDhU5rq.bjvNvfkGcg1WYmDsiQen95IM6EOfU1.', '2026-12-07 01:12:15', '2026-12-07 01:12:15'),
-    (2, 'Rina Wijaya', 'rina', 'rina@example.com', '2026-12-07 01:12:15', '$2y$12$dRFNv43Wyy1ELyaQCVp0xOIoQqnAqRmRPrVIqvP3wR7cTYVDYv/qm', '2026-12-07 01:12:16', '2026-12-07 01:12:16');
-
-INSERT INTO projects (id, name, key, description, owner_id, task_counter, created_at, updated_at) VALUES
-    (1, 'Website Toko Online', 'WTO', 'Pembuatan website toko online beserta panel admin.', 1, 10, '2026-12-07 01:12:16', '2026-12-07 01:12:16');
-
-INSERT INTO project_user (id, project_id, user_id, created_at, updated_at) VALUES
-    (1, 1, 1, '2026-12-07 01:12:16', '2026-12-07 01:12:16'),
-    (2, 1, 2, '2026-12-07 01:12:16', '2026-12-07 01:12:16');
-
-INSERT INTO tasks (id, project_id, number, title, description, type, priority, status, assignee_id, reporter_id, due_date, position, created_at, updated_at) VALUES
-    (1,  1, 1,  'Desain halaman beranda',                      'Detail untuk: Desain halaman beranda.',                      'story', 'high',    'done',        2,    1, '2026-11-27', 1, '2026-12-07 01:12:16', '2026-12-07 01:12:16'),
-    (2,  1, 2,  'Setup project Laravel & database',            'Detail untuk: Setup project Laravel & database.',            'task',  'highest', 'done',        1,    1, '2026-11-25', 2, '2026-12-07 01:12:16', '2026-12-07 01:12:16'),
-    (3,  1, 3,  'Halaman daftar produk dengan filter kategori', 'Detail untuk: Halaman daftar produk dengan filter kategori.', 'story', 'high',    'in_review',   1,    1, '2026-12-09', 1, '2026-12-07 01:12:16', '2026-12-07 01:12:16'),
-    (4,  1, 4,  'Keranjang belanja',                           'Detail untuk: Keranjang belanja.',                           'story', 'highest', 'in_progress', 1,    1, '2026-12-12', 1, '2026-12-07 01:12:16', '2026-12-07 01:12:16'),
-    (5,  1, 5,  'Tombol checkout tidak merespons di Safari',   'Detail untuk: Tombol checkout tidak merespons di Safari.',   'bug',   'high',    'in_progress', 2,    1, '2026-12-06', 2, '2026-12-07 01:12:16', '2026-12-07 01:12:16'),
-    (6,  1, 6,  'Integrasi payment gateway',                   'Detail untuk: Integrasi payment gateway.',                   'story', 'high',    'todo',        NULL, 1, '2026-12-21', 1, '2026-12-07 01:12:16', '2026-12-07 01:12:16'),
-    (7,  1, 7,  'Email konfirmasi pesanan',                    'Detail untuk: Email konfirmasi pesanan.',                    'task',  'medium',  'todo',        2,    1, '2026-12-17', 2, '2026-12-07 01:12:16', '2026-12-07 01:12:16'),
-    (8,  1, 8,  'Gambar produk pecah di layar kecil',          'Detail untuk: Gambar produk pecah di layar kecil.',          'bug',   'medium',  'todo',        NULL, 1, NULL,         3, '2026-12-07 01:12:16', '2026-12-07 01:12:16'),
-    (9,  1, 9,  'Halaman FAQ',                                 'Detail untuk: Halaman FAQ.',                                 'task',  'low',     'todo',        NULL, 1, NULL,         4, '2026-12-07 01:12:16', '2026-12-07 01:12:16'),
-    (10, 1, 10, 'Optimasi ukuran gambar',                      'Detail untuk: Optimasi ukuran gambar.',                      'task',  'lowest',  'todo',        1,    1, NULL,         5, '2026-12-07 01:12:16', '2026-12-07 01:12:16');
-
-INSERT INTO comments (id, task_id, user_id, body, created_at, updated_at) VALUES
-    (1, 4, 2, 'Jumlah barang di keranjang perlu disimpan di session juga untuk tamu, ya.', '2026-12-07 01:12:16', '2026-12-07 01:12:16'),
-    (2, 4, 1, 'Siap, sedang saya kerjakan.', '2026-12-07 01:12:16', '2026-12-07 01:12:16');
+-- Satu akun superadmin. Password awal: "password" (hash bcrypt) - ganti setelah login pertama.
+-- Tidak ada pendaftaran mandiri: user lain dibuat superadmin di menu Kelola user -> Tambah user.
+INSERT INTO users (id, name, username, role, email, email_verified_at, password, created_at, updated_at) VALUES
+    (1, 'Ali Akbar', 'ali', 'superadmin', 'ali@pgk.local', '2026-12-07 01:12:15', '$2y$12$Bco6vnjA40KKpK9sgbSUnuFqajdjstePuDODUjpHSQJdrzC9AEmXq', '2026-12-07 01:12:15', '2026-12-07 01:12:15');
 
 -- Karena id diisi manual, penghitung id (sequence) dimajukan agar data baru tidak bentrok.
 SELECT setval(pg_get_serial_sequence('migrations',   'id'), (SELECT MAX(id) FROM migrations));
 SELECT setval(pg_get_serial_sequence('users',        'id'), (SELECT MAX(id) FROM users));
-SELECT setval(pg_get_serial_sequence('projects',     'id'), (SELECT MAX(id) FROM projects));
-SELECT setval(pg_get_serial_sequence('project_user', 'id'), (SELECT MAX(id) FROM project_user));
-SELECT setval(pg_get_serial_sequence('tasks',        'id'), (SELECT MAX(id) FROM tasks));
-SELECT setval(pg_get_serial_sequence('comments',     'id'), (SELECT MAX(id) FROM comments));

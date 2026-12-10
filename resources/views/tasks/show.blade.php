@@ -72,11 +72,15 @@
 
         <div class="col-lg-4">
             <div class="d-flex gap-2 mb-3">
-                <a href="{{ route('projects.tasks.edit', [$project, $task]) }}" class="btn btn-primary flex-grow-1"><i class="bi bi-pencil me-1"></i> Edit task</a>
-                <form method="POST" action="{{ route('projects.tasks.destroy', [$project, $task]) }}" data-confirm="Hapus task {{ $task->key_label }}?">
-                    @csrf @method('DELETE')
-                    <button class="btn btn-outline-danger" title="Hapus task" aria-label="Hapus task"><i class="bi bi-trash"></i></button>
-                </form>
+                @can('work', $project)
+                    <a href="{{ route('projects.tasks.edit', [$project, $task]) }}" class="btn btn-primary flex-grow-1"><i class="bi bi-pencil me-1"></i> Edit task</a>
+                @endcan
+                @can('delete', $task)
+                    <form method="POST" action="{{ route('projects.tasks.destroy', [$project, $task]) }}" data-confirm="Hapus task {{ $task->key_label }}?">
+                        @csrf @method('DELETE')
+                        <button class="btn btn-outline-danger" title="Hapus task" aria-label="Hapus task"><i class="bi bi-trash"></i></button>
+                    </form>
+                @endcan
             </div>
 
             <div class="card">

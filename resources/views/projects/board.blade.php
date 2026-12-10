@@ -5,7 +5,8 @@
     @include('partials.project-header')
     @include('partials.task-filters')
 
-    <div class="board" data-board>
+    {{-- data-board turns on drag & drop (resources/js/board.js) --}}
+    <div class="board" @can('work', $project) data-board @endcan>
         @foreach(\App\Enums\TaskStatus::cases() as $status)
             @php($columnTasks = $tasks->get($status->value, collect()))
             <section class="board-column" aria-label="{{ $status->label() }}">
@@ -20,7 +21,8 @@
                         <a href="{{ route('projects.tasks.show', [$project, $task]) }}" class="task-card"
                            style="--card-accent: var(--bs-{{ $task->priority->color() }})"
                            data-task="{{ $task->number }}"
-                           data-move-url="{{ route('projects.tasks.move', [$project, $task]) }}">
+                           data-move-url="{{ route('projects.tasks.move', [$project, $task]) }}"
+                           @can('move', $task) data-movable @else title="Hanya assignee, pembuat task, atau supervisor yang bisa memindahkan kartu ini" @endcan>
                             <div class="task-card-title mb-2">{{ $task->title }}</div>
                             @if($task->due_date || $task->comments_count)
                                 <div class="meta d-flex align-items-center gap-3 mb-2">
@@ -36,7 +38,7 @@
                             @endif
                             <div class="d-flex align-items-center gap-2">
                                 @include('partials.type-icon', ['type' => $task->type])
-                                <span class="task-key {{ $task->status === \App\Enums\TaskStatus::Done ? 'done' : '' }}">{{ $task->key_label }}</span>
+                                <span class="task-key {{ $task->status->isClosed() ? 'done' : '' }}">{{ $task->key_label }}</span>
                                 <span class="ms-auto d-flex align-items-center gap-2">
                                     @include('partials.priority-icon', ['priority' => $task->priority])
                                     @include('partials.avatar', ['user' => $task->assignee])
@@ -46,11 +48,16 @@
                     @endforeach
                 </div>
 
-                <a href="{{ route('projects.tasks.create', [$project, 'status' => $status->value]) }}" class="board-add">
-                    <i class="bi bi-plus-lg"></i> Tambah task
-                </a>
+                {{-- No "add" in Take Out: a new task is never cancelled straight away --}}
+                @if($status !== \App\Enums\TaskStatus::TakeOut && auth()->user()->can('work', $project))
+                    <a href="{{ route('projects.tasks.create', [$project, 'status' => $status->value]) }}" class="board-add">
+                        <i class="bi bi-plus-lg"></i> Tambah task
+                    </a>
+                @endif
             </section>
         @endforeach
     </div>
-    <p class="small text-muted mt-1"><i class="bi bi-arrows-move"></i> Seret kartu untuk mengubah status atau urutan.</p>
+    @can('work', $project)
+        <p class="small text-muted mt-1"><i class="bi bi-arrows-move"></i> Seret kartu untuk mengubah status atau urutan. Kartu hanya bisa digeser oleh assignee, pembuat task, atau supervisor.</p>
+    @endcan
 @endsection

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -27,6 +28,13 @@ class User extends Authenticatable
         'email',
         'password',
     ];
+    // "role" is deliberately not fillable: it is only changed by a superadmin
+    // (UserController) or the user:role command, never from a form a user submits.
+
+    /** New users are staff until a superadmin promotes them. */
+    protected $attributes = [
+        'role' => 'staff',
+    ];
 
     /**
      * The attributes that should be hidden for serialization.
@@ -48,7 +56,13 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'role' => UserRole::class,
         ];
+    }
+
+    public function isSuperadmin(): bool
+    {
+        return $this->role === UserRole::Superadmin;
     }
 
     /** Usernames are stored lowercase so "Budi" and "budi" are the same login. */

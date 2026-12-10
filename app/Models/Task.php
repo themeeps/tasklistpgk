@@ -48,7 +48,7 @@ class Task extends Model
 
     public function reporter(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'reporter_id');
+        return $this->belongsTo(User::class, 'reporter_id')->withDefault(['name' => 'User dihapus']);
     }
 
     public function comments(): HasMany
@@ -65,7 +65,7 @@ class Task extends Model
     public function isOverdue(): bool
     {
         return $this->due_date !== null
-            && $this->status !== TaskStatus::Done
+            && ! $this->status->isClosed()
             && $this->due_date->isBefore(today());
     }
 

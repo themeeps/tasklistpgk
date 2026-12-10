@@ -22,7 +22,8 @@ export function initBoard(board) {
         Sortable.create(list, {
             group: 'board',
             animation: 150,
-            draggable: '[data-task]',
+            // Only cards the user may move (assignee or creator) can be picked up.
+            draggable: '[data-task][data-movable]',
             ghostClass: 'sortable-ghost',
             chosenClass: 'sortable-chosen',
             onStart: () => board.classList.add('dragging'),
@@ -49,7 +50,7 @@ export function initBoard(board) {
                         status: target.dataset.status,
                         order,
                     });
-                    card.querySelector('.task-key')?.classList.toggle('done', target.dataset.status === 'done');
+                    card.querySelector('.task-key')?.classList.toggle('done', ['done', 'take_out'].includes(target.dataset.status));
                 } catch (error) {
                     alert('Gagal memindahkan task. Halaman akan dimuat ulang.');
                     window.location.reload();

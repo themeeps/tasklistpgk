@@ -26,12 +26,18 @@
         @error('priority')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
     <div class="col-md-4">
+        {{-- Existing task: only its assignee or creator may change the status --}}
+        @php($statusLocked = $task->exists && auth()->user()->cannot('move', $task))
         <label for="status" class="form-label">Status</label>
-        <select id="status" name="status" class="form-select @error('status') is-invalid @enderror">
+        <select id="status" name="status" class="form-select @error('status') is-invalid @enderror" @disabled($statusLocked)>
             @foreach(\App\Enums\TaskStatus::cases() as $status)
                 <option value="{{ $status->value }}" @selected(old('status', $task->status?->value) === $status->value)>{{ $status->label() }}</option>
             @endforeach
         </select>
+        @if($statusLocked)
+            <input type="hidden" name="status" value="{{ $task->status->value }}">
+            <div class="form-text"><i class="bi bi-lock me-1"></i>Hanya assignee, pembuat task, atau supervisor yang bisa mengubah status.</div>
+        @endif
         @error('status')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
 
@@ -46,6 +52,14 @@
             @endforeach
         </select>
         @error('assignee_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        <div class="form-text">
+            Hanya anggota project yang bisa dipilih.
+            @can('manageMembers', $project)
+                <a href="{{ route('projects.edit', $project) }}" class="text-decoration-none">Tambah anggota di Pengaturan</a>.
+            @else
+                Minta pemilik project atau supervisor untuk menambahkan anggota.
+            @endcan
+        </div>
     </div>
     <div class="col-md-6">
         <label for="due_date" class="form-label">Tenggat <span class="text-muted">(opsional)</span></label>

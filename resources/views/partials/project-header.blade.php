@@ -25,9 +25,11 @@
                     <span class="avatar avatar-empty" style="margin-left:-8px">+{{ $project->members->count() - 5 }}</span>
                 @endif
             </div>
-            <a href="{{ route('projects.tasks.create', $project) }}" class="btn btn-primary">
-                <i class="bi bi-plus-lg me-1"></i> Buat task
-            </a>
+            @can('work', $project)
+                <a href="{{ route('projects.tasks.create', $project) }}" class="btn btn-primary">
+                    <i class="bi bi-plus-lg me-1"></i> Buat task
+                </a>
+            @endcan
         </div>
     </div>
     <ul class="nav project-tabs mt-3">
@@ -41,7 +43,7 @@
                 <i class="bi bi-list-task me-1"></i> Backlog
             </a>
         </li>
-        @can('update', $project)
+        @can('manageMembers', $project)
             <li class="nav-item">
                 <a class="nav-link @if(request()->routeIs('projects.edit')) active @endif" href="{{ route('projects.edit', $project) }}">
                     <i class="bi bi-gear me-1"></i> Pengaturan

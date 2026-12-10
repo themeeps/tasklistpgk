@@ -2,19 +2,25 @@
 @section('title', 'Dashboard')
 
 @section('content')
+    {{-- Managers oversee projects rather than receive tasks: no "Ditugaskan ke saya" card --}}
+    @php($isManager = auth()->user()->role === \App\Enums\UserRole::Manager)
     <div class="welcome-banner mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
         <div>
             <div class="small opacity-75">{{ now()->translatedFormat('l, d F Y') }}</div>
             <h1 class="h3 fw-bold mb-1">Halo, {{ auth()->user()->name }} 👋</h1>
             <div class="opacity-75">
-                @if($stats['open'])
+                @if($isManager)
+                    Pantau progres {{ $projects->count() }} project tim di bawah ini.
+                @elseif($stats['open'])
                     Ada {{ $stats['open'] }} task terbuka yang ditugaskan ke Anda.
                 @else
                     Tidak ada task terbuka. Waktunya ambil pekerjaan baru!
                 @endif
             </div>
         </div>
-        <a href="{{ route('projects.create') }}" class="btn btn-light fw-semibold"><i class="bi bi-plus-lg me-1"></i> Project baru</a>
+        @can('create', App\Models\Project::class)
+            <a href="{{ route('projects.create') }}" class="btn btn-light fw-semibold"><i class="bi bi-plus-lg me-1"></i> Project baru</a>
+        @endcan
     </div>
 
     <div class="row g-3 mb-4">
@@ -37,6 +43,7 @@
     </div>
 
     <div class="row g-4">
+        @unless($isManager)
         <div class="col-xl-8">
             <div class="card h-100">
                 <div class="card-header d-flex align-items-center justify-content-between">
@@ -72,7 +79,9 @@
             </div>
         </div>
 
-        <div class="col-xl-4">
+        @endunless
+
+        <div class="{{ $isManager ? 'col-12' : 'col-xl-4' }}">
             <div class="card h-100">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span class="fw-semibold">Progres project</span>
@@ -81,14 +90,19 @@
                 @if($projects->isEmpty())
                     <div class="empty-state">
                         <span class="icon"><i class="bi bi-folder-plus"></i></span>
-                        <div class="small">Anda belum tergabung di project mana pun.</div>
-                        <a href="{{ route('projects.create') }}" class="btn btn-primary btn-sm mt-3">Buat project pertama</a>
+                        <div class="small">{{ auth()->user()->role->seesAllProjects() ? 'Belum ada project.' : 'Anda belum tergabung di project mana pun.' }}</div>
+                        @can('create', App\Models\Project::class)
+                            <a href="{{ route('projects.create') }}" class="btn btn-primary btn-sm mt-3">Buat project pertama</a>
+                        @endcan
                     </div>
                 @else
-                    <div class="list-group list-group-flush">
+                    {{-- Full width for managers: lay the projects out in columns --}}
+                    <div class="list-group list-group-flush {{ $isManager ? 'project-progress-grid' : '' }}">
                         @foreach($projects as $project)
-                            @php($done = $project->tasks_count - $project->open_tasks_count)
-                            @php($pct = $project->tasks_count ? round($done / $project->tasks_count * 100) : 0)
+                            {{-- Take Out (cancelled) tasks do not count towards progress --}}
+                            @php($done = $project->done_tasks_count)
+                            @php($total = $project->tasks_count - $project->take_out_tasks_count)
+                            @php($pct = $total ? round($done / $total * 100) : 0)
                             <a href="{{ route('projects.board', $project) }}" class="list-group-item list-group-item-action py-3">
                                 <div class="d-flex align-items-center gap-2 mb-2">
                                     @include('partials.project-key')
@@ -99,7 +113,7 @@
                                      aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100">
                                     <div class="progress-bar" style="width: {{ $pct }}%; background: {{ $project->color() }}"></div>
                                 </div>
-                                <div class="small text-muted mt-1">{{ $done }} dari {{ $project->tasks_count }} task selesai</div>
+                                <div class="small text-muted mt-1">{{ $done }} dari {{ $total }} task selesai</div>
                             </a>
                         @endforeach
                     </div>

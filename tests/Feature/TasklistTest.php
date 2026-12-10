@@ -37,30 +37,16 @@ class TasklistTest extends TestCase
         $this->get('/login')->assertOk()->assertSee('Masuk');
     }
 
-    public function test_user_can_register_and_reach_dashboard(): void
+    public function test_there_is_no_public_sign_up(): void
     {
+        $this->get('/register')->assertNotFound();
         $this->post('/register', [
-            'name' => 'Budi',
-            'username' => 'Budi_Santoso',
-            'email' => 'budi@example.com',
-            'password' => 'rahasia123',
-            'password_confirmation' => 'rahasia123',
-        ])->assertRedirect(route('dashboard'));
+            'name' => 'Budi', 'username' => 'budi', 'email' => 'budi@example.com',
+            'password' => 'rahasia123', 'password_confirmation' => 'rahasia123',
+        ])->assertNotFound();
 
-        $this->assertAuthenticated();
-        $this->assertDatabaseHas('users', ['email' => 'budi@example.com', 'username' => 'budi_santoso']);
-        $this->get('/')->assertOk()->assertSee('Halo, Budi')->assertSee('@budi_santoso');
-    }
-
-    public function test_register_rejects_taken_or_invalid_usernames(): void
-    {
-        User::factory()->create(['username' => 'budi']);
-        $form = ['name' => 'Budi', 'email' => 'budi2@example.com', 'password' => 'rahasia123', 'password_confirmation' => 'rahasia123'];
-
-        $this->post('/register', $form + ['username' => 'BUDI'])->assertSessionHasErrors('username');
-        $this->post('/register', $form + ['username' => 'budi santoso'])->assertSessionHasErrors('username');
-        $this->post('/register', $form + ['username' => 'bu'])->assertSessionHasErrors('username');
-        $this->assertGuest();
+        $this->assertDatabaseMissing('users', ['email' => 'budi@example.com']);
+        $this->get('/login')->assertOk()->assertDontSee('Daftar');
     }
 
     public function test_user_can_log_in_with_email_or_username(): void
@@ -88,7 +74,7 @@ class TasklistTest extends TestCase
 
     public function test_creating_a_project_makes_creator_owner_and_member(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create();   // staff
 
         $this->actingAs($user)
             ->post('/projects', ['name' => 'Website', 'key' => 'web'])
@@ -101,7 +87,7 @@ class TasklistTest extends TestCase
 
     public function test_tasks_get_sequential_numbers_that_are_never_reused(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->supervisor()->create();   // supervisors may delete tasks
         $this->projectFor($user);
 
         $this->actingAs($user)->post("/projects/TL/tasks", $this->taskData())->assertRedirect('/projects/TL/tasks/1');
@@ -236,5 +222,72 @@ class TasklistTest extends TestCase
         $project->createTask($this->taskData(['title' => 'Tugas selesai', 'status' => 'done', 'assignee_id' => $user->id, 'reporter_id' => $user->id]));
 
         $this->actingAs($user)->get('/')->assertOk()->assertSee('Tugas terbuka')->assertDontSee('Tugas selesai');
+    }
+
+    public function test_project_list_can_be_filtered(): void
+    {
+        $spv = User::factory()->supervisor()->create();
+        $budi = User::factory()->create(['name' => 'Budi Pemilik']);
+        $mine = $this->projectFor($spv, 'AAA');                 // spv's, has an open task
+        $mine->update(['name' => 'Absensi Kantor']);
+        $mine->createTask($this->taskData(['reporter_id' => $spv->id]));
+        $done = $this->projectFor($budi, 'BBB');                // Budi's, all done
+        $done->update(['name' => 'Website Lama']);
+        $done->createTask($this->taskData(['status' => 'done', 'reporter_id' => $budi->id]));
+        $this->projectFor($budi, 'CCC')->update(['name' => 'Gudang Baru']);   // Budi's, no tasks
+
+        $names = fn (array $query) => $this->actingAs($spv)->get('/projects?'.http_build_query($query))
+            ->assertOk()->viewData('projects')->pluck('name')->all();
+
+        $this->assertSame(['Absensi Kantor', 'Gudang Baru', 'Website Lama'], $names([]));
+        $this->assertSame(['Absensi Kantor'], $names(['q' => 'absensi']));
+        $this->assertSame(['Website Lama'], $names(['q' => 'bbb']));
+        $this->assertSame(['Gudang Baru', 'Website Lama'], $names(['owner' => $budi->id]));
+        $this->assertSame(['Absensi Kantor'], $names(['progress' => 'open']));
+        $this->assertSame(['Website Lama'], $names(['progress' => 'finished']));
+        $this->assertSame(['Gudang Baru'], $names(['progress' => 'empty']));
+        $this->assertSame(['Absensi Kantor'], $names(['membership' => 'mine']));
+        $this->assertSame(['Gudang Baru', 'Website Lama'], $names(['membership' => 'others']));
+
+        // Staff only ever see their own projects; the owner list follows.
+        $this->actingAs($budi)->get('/projects?membership=others')->assertOk()
+            ->assertViewHas('projects', fn ($p) => $p->pluck('name')->all() === ['Gudang Baru', 'Website Lama'])
+            ->assertViewHas('owners', fn ($o) => $o->pluck('name')->all() === ['Budi Pemilik'])
+            ->assertDontSee('Keanggotaan');
+    }
+
+    public function test_member_suggestions_list_only_people_not_yet_in_the_project(): void
+    {
+        $owner = User::factory()->create(['name' => 'Pemilik']);
+        $this->projectFor($owner);
+        User::factory()->create(['name' => 'Adi Ariansyah', 'username' => 'adi']);
+
+        $this->actingAs($owner)->get('/projects/TL/settings')->assertOk()
+            ->assertViewHas('candidates', fn ($c) => $c->pluck('username')->all() === ['adi']);
+    }
+
+    public function test_take_out_cancels_a_task_without_counting_it_as_open_or_done(): void
+    {
+        $user = User::factory()->create();
+        $project = $this->projectFor($user);
+        $make = fn (string $title, string $status) => $project->createTask($this->taskData([
+            'title' => $title, 'status' => $status, 'assignee_id' => $user->id, 'reporter_id' => $user->id, 'due_date' => today()->subDays(3),
+        ]));
+        $make('Masih jalan', 'todo');
+        $make('Sudah beres', 'done');
+        $make('Dibatalkan', 'todo');
+
+        // Drag task 3 into the Take Out column (after Done on the board).
+        $this->actingAs($user)->patchJson('/projects/TL/tasks/3/move', ['status' => 'take_out', 'order' => [3]])->assertOk();
+        $this->assertSame(TaskStatus::TakeOut, Task::where('number', 3)->first()->status);
+
+        $board = $this->get('/projects/TL/board')->assertOk();
+        $board->assertSeeInOrder(['To Do', 'In Progress', 'In Review', 'Done', 'Take Out']);
+
+        // Cancelled: not open, not overdue, and left out of progress (1 of 2 done = 50%, not 33%).
+        $this->get('/')->assertOk()->assertSee('Masih jalan')->assertDontSee('Dibatalkan')
+            ->assertViewHas('stats', fn (array $s) => $s['open'] === 1 && $s['overdue'] === 1)
+            ->assertSee('1 dari 2 task selesai');
+        $this->get('/projects')->assertOk()->assertSee('50%');
     }
 }

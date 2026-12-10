@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -47,7 +48,8 @@ class TaskController extends Controller
         $tasks = $project->tasks()
             ->with(['assignee', 'project'])
             ->filter($filters)
-            ->orderByRaw("case status when 'done' then 1 else 0 end")
+            // Open tasks first, then Done, then Take Out (cancelled).
+            ->orderByRaw("case status when 'done' then 1 when 'take_out' then 2 else 0 end")
             ->orderByDesc('number')
             ->paginate(25)
             ->withQueryString();
@@ -102,6 +104,11 @@ class TaskController extends Controller
     {
         $data = $request->validated();
 
+        if ($data['status'] !== $task->status->value && $request->user()->cannot('move', $task)) {
+            return back()->withInput()
+                ->withErrors(['status' => 'Hanya assignee, pembuat task, atau supervisor yang bisa mengubah status.']);
+        }
+
         // Moving to another status via the form puts the task at the bottom of that column.
         if ($data['status'] !== $task->status->value) {
             $data['position'] = (int) $project->tasks()->where('status', $data['status'])->max('position') + 1;
@@ -114,6 +121,8 @@ class TaskController extends Controller
 
     public function destroy(Project $project, Task $task): RedirectResponse
     {
+        Gate::authorize('delete', $task);
+
         $label = "{$project->key}-{$task->number}";
         $task->delete();
 
@@ -126,6 +135,8 @@ class TaskController extends Controller
      */
     public function move(Request $request, Project $project, Task $task): JsonResponse
     {
+        Gate::authorize('move', $task);
+
         $data = $request->validate([
             'status' => ['required', Rule::enum(TaskStatus::class)],
             'order' => ['required', 'array', 'max:1000'],

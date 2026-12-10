@@ -9,15 +9,31 @@ use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Demo data: two users and one project with tasks spread over the board.
-     * Log in with demo@example.com (or username "demo") / password.
+     * Demo data: one account per role and one project with tasks.
+     * Every account uses the password "password". Log in with email or username.
      */
     public function run(): void
     {
-        $demo = User::factory()->create([
+        User::factory()->superadmin()->create([
+            'name' => 'Administrator',
+            'username' => 'admin',
+            'email' => 'admin@example.com',
+            'password' => 'password',
+        ]);
+
+        // Supervisor who owns the demo project.
+        $demo = User::factory()->supervisor()->create([
             'name' => 'Demo User',
             'username' => 'demo',
             'email' => 'demo@example.com',
+            'password' => 'password',
+        ]);
+
+        // Manager: not a member, but works in every project like a supervisor.
+        User::factory()->manager()->create([
+            'name' => 'Budi Santoso',
+            'username' => 'budi',
+            'email' => 'budi@example.com',
             'password' => 'password',
         ]);
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\DashboardController;
@@ -10,8 +11,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:6,1');
-    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
-    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:6,1');
+    // No public sign-up: accounts are created by a superadmin under /users.
 });
 
 Route::middleware('auth')->group(function () {
@@ -19,11 +19,22 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/', DashboardController::class)->name('dashboard');
 
+    // User & role management (superadmin only).
+    Route::middleware('can:manage-users')->prefix('/users')->name('users.')->group(function () {
+        Route::get('/', [UserController::class, 'index'])->name('index');
+        Route::get('/create', [UserController::class, 'create'])->name('create');
+        Route::post('/', [UserController::class, 'store'])->name('store');
+        Route::get('/{user}/edit', [UserController::class, 'edit'])->name('edit');
+        Route::put('/{user}', [UserController::class, 'update'])->name('update');
+        Route::delete('/{user}', [UserController::class, 'destroy'])->name('destroy');
+        Route::patch('/{user}/role', [UserController::class, 'updateRole'])->name('role');
+    });
+
     Route::get('/projects', [ProjectController::class, 'index'])->name('projects.index');
     Route::get('/projects/create', [ProjectController::class, 'create'])->name('projects.create');
     Route::post('/projects', [ProjectController::class, 'store'])->name('projects.store');
 
-    // Everything inside a project is for its members only; tasks and comments
+    // Everything inside a project needs ProjectPolicy::view (members, or managers/supervisors); tasks and comments
     // are looked up through their parent, so /projects/A/tasks/5 never finds project B's task 5.
     Route::prefix('/projects/{project}')
         ->name('projects.')
@@ -41,13 +52,18 @@ Route::middleware('auth')->group(function () {
             Route::get('/board', [TaskController::class, 'board'])->name('board');
 
             Route::get('/tasks', [TaskController::class, 'index'])->name('tasks.index');
-            Route::get('/tasks/create', [TaskController::class, 'create'])->name('tasks.create');
-            Route::post('/tasks', [TaskController::class, 'store'])->name('tasks.store');
+            // Changing tasks: not for managers, who only monitor (ProjectPolicy::work).
+            Route::middleware('can:work,project')->group(function () {
+                Route::get('/tasks/create', [TaskController::class, 'create'])->name('tasks.create');
+                Route::post('/tasks', [TaskController::class, 'store'])->name('tasks.store');
+                Route::get('/tasks/{task}/edit', [TaskController::class, 'edit'])->name('tasks.edit');
+                Route::put('/tasks/{task}', [TaskController::class, 'update'])->name('tasks.update');
+                Route::patch('/tasks/{task}/move', [TaskController::class, 'move'])->name('tasks.move');
+            });
+
+            // After /tasks/create, so "create" is not read as a task number.
             Route::get('/tasks/{task}', [TaskController::class, 'show'])->name('tasks.show');
-            Route::get('/tasks/{task}/edit', [TaskController::class, 'edit'])->name('tasks.edit');
-            Route::put('/tasks/{task}', [TaskController::class, 'update'])->name('tasks.update');
             Route::delete('/tasks/{task}', [TaskController::class, 'destroy'])->name('tasks.destroy');
-            Route::patch('/tasks/{task}/move', [TaskController::class, 'move'])->name('tasks.move');
 
             Route::post('/tasks/{task}/comments', [CommentController::class, 'store'])->name('tasks.comments.store');
             Route::delete('/tasks/{task}/comments/{comment}', [CommentController::class, 'destroy'])->name('tasks.comments.destroy');

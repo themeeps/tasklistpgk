@@ -1,6 +1,7 @@
 import './bootstrap';
 import * as bootstrap from 'bootstrap';
 import { initBoard } from './board';
+import { initMemberPicker } from './member-picker';
 
 window.bootstrap = bootstrap;
 
@@ -18,6 +19,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     });
+
+    document.querySelectorAll('[data-member-picker]').forEach(initMemberPicker);
 
     const board = document.querySelector('[data-board]');
     if (board) {

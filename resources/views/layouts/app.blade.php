@@ -25,11 +25,35 @@
             <a href="{{ route('projects.index') }}" class="sidebar-link @if(request()->routeIs('projects.index')) active @endif">
                 <i class="bi bi-folder2"></i> Semua project
             </a>
+            @can('manage-users')
+                <a href="{{ route('users.index') }}" class="sidebar-link @if(request()->routeIs('users.*')) active @endif">
+                    <i class="bi bi-people"></i> Kelola user
+                </a>
+            @endcan
         </nav>
 
+        {{-- Supervisors: projects they have not joined, still viewable and manageable --}}
+        @if(auth()->user()->role === \App\Enums\UserRole::Supervisor)
+            <div class="sidebar-heading"><span>Project lain</span></div>
+            <nav class="sidebar-projects sidebar-projects-other d-flex flex-column gap-1">
+                @forelse($sidebarOtherProjects as $navProject)
+                    @php($inProject = request()->route('project')?->is($navProject))
+                    <a href="{{ route('projects.board', $navProject) }}" class="sidebar-link @if($inProject) active @endif" title="{{ $navProject->name }}">
+                        <span class="project-dot" style="background: {{ $navProject->color() }}">{{ mb_substr($navProject->key, 0, 2) }}</span>
+                        <span class="text-truncate">{{ $navProject->name }}</span>
+                    </a>
+                @empty
+                    <span class="sidebar-link small" style="color:#7c84a3">Tidak ada. Anda sudah ikut semua project.</span>
+                @endforelse
+            </nav>
+        @endif
+
         <div class="sidebar-heading">
-            <span>Project saya</span>
-            <a href="{{ route('projects.create') }}" title="Buat project" aria-label="Buat project"><i class="bi bi-plus-lg"></i></a>
+            {{-- Managers see every project here; everyone else only the ones they joined --}}
+            <span>{{ auth()->user()->role === \App\Enums\UserRole::Manager ? 'Semua project' : 'Project saya' }}</span>
+            @can('create', App\Models\Project::class)
+                <a href="{{ route('projects.create') }}" title="Buat project" aria-label="Buat project"><i class="bi bi-plus-lg"></i></a>
+            @endcan
         </div>
         <nav class="sidebar-projects d-flex flex-column gap-1">
             @forelse($sidebarProjects as $navProject)
@@ -48,7 +72,7 @@
                 <span class="avatar" style="background: {{ auth()->user()->avatarColor() }}; box-shadow: none">{{ auth()->user()->initials() }}</span>
                 <span class="flex-grow-1 text-truncate">
                     <span class="d-block text-white small fw-semibold text-truncate">{{ auth()->user()->name }}</span>
-                    <span class="d-block small text-truncate" style="color:#8a91ad">{{ '@'.auth()->user()->username }}</span>
+                    <span class="d-block small text-truncate" style="color:#8a91ad">{{ '@'.auth()->user()->username }} · {{ auth()->user()->role->label() }}</span>
                 </span>
                 <i class="bi bi-three-dots-vertical"></i>
             </button>

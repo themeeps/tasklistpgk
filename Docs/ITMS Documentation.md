@@ -1,0 +1,436 @@
+# ITMS Documentation
+
+ITMS adalah aplikasi pengelolaan task ala Jira untuk tim kecil. Setiap tim punya **project**, setiap project punya **board kanban** dan **backlog**, dan setiap task bisa diberi tipe, prioritas, assignee, tenggat, serta komentar.
+
+Dokumen ini ditujukan untuk developer yang akan menjalankan atau mengembangkan aplikasi ini.
+
+## Daftar isi
+
+1. [Teknologi](#1-teknologi)
+2. [Menjalankan aplikasi](#2-menjalankan-aplikasi)
+3. [Fitur](#3-fitur)
+4. [Hak akses](#4-hak-akses)
+5. [Struktur folder](#5-struktur-folder)
+6. [Database](#6-database)
+7. [Daftar rute](#7-daftar-rute)
+8. [Cara kerja bagian penting](#8-cara-kerja-bagian-penting)
+9. [Testing](#9-testing)
+10. [Mengubah tampilan](#10-mengubah-tampilan)
+11. [Masalah yang sering muncul](#11-masalah-yang-sering-muncul)
+12. [Yang belum ada](#12-yang-belum-ada)
+
+---
+
+## 1. Teknologi
+
+| Bagian | Yang dipakai |
+|---|---|
+| Backend | Laravel 12 (saat ini 12.75), PHP 8.2 |
+| Database | PostgreSQL 18 |
+| Tampilan | Blade + Bootstrap 5.3, Bootstrap Icons, font Inter |
+| Drag & drop board | SortableJS |
+| Build CSS/JS | Vite 7 (Node.js) |
+| Test | PHPUnit (feature test Laravel) |
+
+Proyek ini awalnya diminta dengan Laravel 11. Laravel 11 sudah tidak mendapat update keamanan sejak Maret 2026, dan versi terakhirnya punya 27 celah keamanan yang tidak akan diperbaiki, jadi dipakai Laravel 12. Struktur folder dan cara kerjanya hampir sama dengan Laravel 11.
+
+## 2. Menjalankan aplikasi
+
+### Kebutuhan
+
+- PHP 8.2 atau lebih baru, dengan ekstensi `pdo_pgsql` dan `zip` aktif. PHP 8.2 dari Laragon ada di `C:\laragon\bin\php\php-8.2.35`.
+- Composer. Laragon menyediakannya di `C:\laragon\bin\composer\composer.phar`.
+- Node.js dan npm.
+- PostgreSQL. Di komputer pengembangan dipakai PostgreSQL 18 di port 5432.
+
+### Langkah pertama kali
+
+```powershell
+cd C:\laragon\www\tasklist
+
+composer install          # atau: php C:\laragon\bin\composer\composer.phar install
+npm install
+
+copy .env.example .env     # lewati kalau .env sudah ada
+php artisan key:generate
+```
+
+Atur bagian database di `.env`:
+
+```env
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=db_itms
+DB_USERNAME=postgres
+DB_PASSWORD=password_postgres_anda
+```
+
+Buat database kosong `db_itms` di PostgreSQL (misalnya lewat DBeaver), lalu isi tabelnya dengan **salah satu** cara berikut:
+
+- **Lewat Laravel (disarankan):**
+  ```powershell
+  php artisan migrate --seed
+  ```
+- **Lewat file SQL:** jalankan [database/db_itms.sql](../database/db_itms.sql) di DBeaver saat tersambung ke database `db_itms`, dengan *Execute SQL Script* (`Alt+X`). File ini menghapus lalu membuat ulang semua tabel, dan hanya mengisi satu akun superadmin (tanpa data contoh). **Jangan jalankan ke database yang sudah berisi data**, karena semua isinya akan hilang.
+
+Build CSS/JS, lalu nyalakan server:
+
+```powershell
+npm run build
+php artisan serve --port=8010
+```
+
+Buka **http://127.0.0.1:8010**.
+
+Port 8010 dipakai karena port 8000 di komputer pengembangan sudah dipakai proyek lain. Port lain yang masih kosong juga boleh dipakai. Kalau port-nya diganti, sesuaikan juga `APP_URL` di `.env`.
+
+### Akun demo
+
+Kedua cara mengisi database menghasilkan akun yang **berbeda**. Login bisa memakai email **atau** username.
+
+**File SQL** ([database/db_itms.sql](../database/db_itms.sql)): hanya satu akun, tanpa project atau task.
+
+| Nama | Username | Email | Role | Password awal |
+|---|---|---|---|---|
+| Ali Akbar | `ali` | ali@pgk.local | Superadmin | `password` |
+
+Tidak ada pendaftaran mandiri: akun pengguna lain dibuat Ali lewat menu **Kelola user → Tambah user**, lalu project dibuat dari aplikasi.
+
+**`php artisan migrate --seed`**: empat akun demo, satu untuk setiap role.
+
+| Nama | Username | Email | Role | Password |
+|---|---|---|---|---|
+| Administrator | `admin` | admin@example.com | Superadmin | `password` |
+| Demo User | `demo` | demo@example.com | Supervisor | `password` |
+| Budi Santoso | `budi` | budi@example.com | Manager | `password` |
+| Rina Wijaya | `rina` | rina@example.com | Staff | `password` |
+
+Demo User (pemilik) dan Rina adalah anggota project **Website Toko Online**. Administrator dan Budi bukan anggota, tapi tetap bisa membuka dan mengelola project itu.
+
+> Ganti password awal ini sebelum aplikasi dipakai sungguhan.
+
+### Superadmin pertama
+
+Aplikasi ini tidak punya halaman daftar. Di instalasi baru tanpa data contoh, buat superadmin pertama dari terminal (isian yang tidak diberikan akan ditanyakan):
+
+```powershell
+php artisan user:create --name="Ali Akbar" --username=ali --email=ali@pgk.local --role=superadmin
+```
+
+Untuk mengubah role user yang sudah ada lewat terminal:
+
+```powershell
+php artisan user:role <email-atau-username> superadmin
+```
+
+Setelah itu, user lain dibuat dan role-nya diatur dari halaman **Kelola user** di aplikasi.
+
+## 3. Fitur
+
+- **Akun**: masuk dan keluar. Login memakai satu isian yang menerima email atau username. Tidak ada pendaftaran mandiri; akun dibuat oleh superadmin.
+- **Role**: setiap user punya satu role (Superadmin, Manager, Supervisor, atau Staff) yang menentukan hak aksesnya. Lihat [bagian 4](#4-hak-akses).
+- **Kelola user** (khusus superadmin): tambah user baru (nama, username, email, role, password), edit user (termasuk ganti password; kosongkan jika tidak diganti), hapus user, daftar semua user dengan pencarian dan filter role, ringkasan jumlah user per role, dan pengubahan role langsung dari tabel.
+- **Project**
+  - Punya nama, deskripsi, dan **kode** 2–10 karakter, misalnya `WTO`. Kode tidak bisa diubah setelah project dibuat.
+  - Task diberi nomor berurutan dengan awalan kode: `WTO-1`, `WTO-2`, dan seterusnya. Nomor yang sudah dipakai tidak pernah dipakai ulang, walaupun task-nya dihapus.
+  - Anggota ditambahkan dari tab Pengaturan: ketik nama, username, atau email, lalu pilih dari daftar saran yang muncul (hanya user yang belum menjadi anggota). Siapa yang boleh mengelola anggota, mengubah, atau menghapus project dijelaskan di [bagian 4](#4-hak-akses).
+  - Halaman **Semua project** bisa difilter: cari nama atau kode, pemilik, progres (masih ada task terbuka / semua task selesai / belum ada task), dan keanggotaan (Project saya / Project lain; khusus Superadmin, Manager, dan Supervisor).
+- **Board kanban**
+  - Lima kolom: To Do, In Progress, In Review, Done, dan Take Out. **Take Out** untuk task yang dibatalkan: tidak dihitung sebagai task terbuka atau terlambat, dan tidak ikut dalam persentase progres project.
+  - Kartu bisa digeser ke kolom lain atau diurutkan ulang. Perubahan langsung tersimpan.
+  - Garis warna di tepi kiri kartu menunjukkan prioritas. Tenggat yang sudah lewat ditandai merah.
+- **Backlog**: tabel semua task. Tersedia pencarian (judul, deskripsi, atau nomor seperti `WTO-12`), filter status/tipe/prioritas/assignee, dan pembagian halaman per 25 task.
+- **Task**
+  - Tipe: Task, Bug, atau Story.
+  - Prioritas: Lowest, Low, Medium, High, atau Highest.
+  - Juga punya assignee, reporter, tenggat, deskripsi, dan komentar.
+- **Dashboard**:
+  - statistik: task terbuka, lewat tenggat, selesai minggu ini, dan jumlah project;
+  - daftar task yang ditugaskan ke saya (tidak tampil untuk Manager);
+  - progres setiap project (untuk Manager tampil selebar halaman, tersusun beberapa kolom).
+
+## 4. Hak akses
+
+Hak akses ditentukan oleh dua hal: **role** user dan **keanggotaan** di project.
+
+### Role
+
+| Aksi | Superadmin | Manager | Supervisor | Staff |
+|---|---|---|---|---|
+| Tambah user, kelola user, dan ubah role | ✅ | ❌ | ❌ | ❌ |
+| Melihat board, backlog, dan task | semua project | semua project | semua project | project yang diikuti |
+| Menulis komentar | semua project | semua project | semua project | project yang diikuti |
+| Membuat project | ✅ | ✅ | ✅ | ✅ |
+| Membuat dan mengubah task | semua project | semua project | semua project | project yang diikuti |
+| Memindah task / mengubah status (drag & drop) | semua task | hanya task yang ia buat atau di-assign kepadanya | semua task | hanya task yang ia buat atau di-assign kepadanya |
+| Menambah/mengeluarkan anggota | semua project | semua project | semua project | project miliknya |
+| Menghapus task | semua project | semua project | semua project | ❌ |
+| Mengubah nama dan deskripsi project | semua project | project miliknya | project miliknya | project miliknya |
+| Menghapus project | semua project | semua project | semua project | project miliknya |
+
+Ringkasnya:
+- **Manager** dan **Supervisor** bekerja di semua project walaupun bukan anggota: membuat dan mengedit task, mengelola anggota, menghapus task dan project, serta berkomentar. Bedanya, Manager hanya bisa menggeser task yang ia buat atau yang di-assign kepadanya, sedangkan Supervisor bisa menggeser semua task.
+- Di sidebar, Manager melihat **semua project**. Supervisor melihat dua bagian: **Project lain** (project yang tidak ia ikuti, tetap bisa dibuka dan dikelola) di atas **Project saya**. Role lain hanya melihat project yang ia ikuti.
+- **Staff** hanya melihat project yang ia ikuti, dan bisa membuat project sendiri.
+
+### Pemilik project
+
+Pembuat project otomatis menjadi **pemiliknya**. Pemilik boleh:
+- mengubah nama dan deskripsi project (selain pemilik, hanya superadmin yang boleh);
+- menghapus project (Manager, Supervisor, dan Superadmin juga boleh menghapus project mana pun);
+- mengelola anggota project-nya;
+- menghapus komentar siapa pun di project-nya.
+
+Menghapus task hanya untuk Manager, Supervisor, dan Superadmin, termasuk di project milik Staff.
+
+Komentar boleh dihapus oleh penulisnya, pemilik project, Manager, Supervisor, dan Superadmin.
+
+### Aturan lain
+
+- Tidak ada halaman daftar (`/register` tidak ada). Hanya superadmin yang bisa membuat akun baru, dan role dipilih saat membuat akun.
+- Superadmin tidak bisa mengubah role-nya sendiri, supaya tidak terkunci keluar dari halaman Kelola user.
+- Superadmin tidak bisa menghapus akunnya sendiri.
+- User yang masih menjadi pemilik project tidak bisa dihapus. Hapus project-nya dulu, supaya project tidak ikut terhapus tanpa sengaja.
+- Saat user dihapus: ia keluar dari semua project, task yang ditugaskan kepadanya menjadi belum di-assign, dan task yang ia laporkan serta komentarnya tetap ada dengan nama "User dihapus".
+- Task hanya bisa di-assign ke anggota project tersebut.
+- Pemilik project tidak bisa dikeluarkan.
+- Anggota yang dikeluarkan otomatis dilepas dari semua task yang ditugaskan kepadanya di project itu.
+- Tombol yang tidak boleh dipakai (misalnya "Buat project" untuk staff, atau "Hapus task") disembunyikan. Kalau URL-nya tetap dibuka langsung, server menolak dengan 403.
+
+### Letak aturannya di kode
+
+- Daftar role: [app/Enums/UserRole.php](../app/Enums/UserRole.php).
+- Aturan per aksi: [app/Policies](../app/Policies), yaitu `ProjectPolicy`, `TaskPolicy`, dan `CommentPolicy`.
+- Superadmin diloloskan untuk semua aksi lewat `Gate::before`, dan akses halaman Kelola user diatur lewat gate `manage-users`. Keduanya ada di [AppServiceProvider](../app/Providers/AppServiceProvider.php).
+- Rute di dalam `/projects/{project}` dijaga middleware `can:view,project` di [routes/web.php](../routes/web.php).
+
+## 5. Struktur folder
+
+Hanya file yang dibuat atau diubah untuk aplikasi ini. Sisanya bawaan Laravel.
+
+```
+app/
+  Console/Commands/CreateUser.php    perintah: php artisan user:create
+  Console/Commands/SetUserRole.php   perintah: php artisan user:role
+  Enums/                 UserRole, TaskStatus, TaskPriority, TaskType (label, warna, ikon)
+  Http/
+    Controllers/
+      Admin/UserController.php  halaman Kelola user: tambah, edit, hapus, ubah role (superadmin)
+      Auth/AuthController.php   login (email/username), logout
+      DashboardController.php    halaman dashboard + statistik
+      ProjectController.php      CRUD project + kelola anggota
+      TaskController.php         board, backlog, CRUD task, drag & drop (move)
+      CommentController.php      tambah/hapus komentar
+    Requests/TaskRequest.php     validasi form task
+    Requests/StoreUserRequest.php  validasi form tambah user
+    Requests/UpdateUserRequest.php validasi form edit user
+  Models/                User, Project, Task, Comment
+  Policies/              ProjectPolicy, TaskPolicy, CommentPolicy
+  Providers/AppServiceProvider.php   superadmin (Gate::before), gate manage-users,
+                                     paginasi Bootstrap, data project untuk sidebar
+
+database/
+  migrations/            tabel projects, project_user, tasks, comments, kolom username & role,
+                         riwayat task/komentar tetap ada saat user dihapus
+  seeders/DatabaseSeeder.php   data contoh
+  db_itms.sql            struktur tabel + akun superadmin dalam format PostgreSQL
+
+resources/
+  css/app.css            tema (warna, sidebar, board, kartu, halaman login)
+  js/app.js              inisialisasi Bootstrap, konfirmasi hapus, notifikasi
+  js/board.js            drag & drop board (SortableJS)
+  js/member-picker.js    saran user saat mengetik di "Tambah anggota"
+  views/
+    layouts/app.blade.php     layout utama dengan sidebar
+    layouts/guest.blade.php   layout halaman login
+    admin/users/index.blade.php   halaman Kelola user
+    admin/users/create.blade.php  form tambah user
+    admin/users/edit.blade.php    form edit user + hapus user
+    auth/                     login
+    dashboard.blade.php
+    projects/                 index, create, edit (pengaturan), board
+    tasks/                    index (backlog), create, edit, show, _form
+    partials/                 komponen kecil: avatar, badge (status/prioritas/role), header project, filter
+
+routes/web.php           semua rute aplikasi
+tests/Feature/           TasklistTest.php (fitur utama), RolesTest.php (role & hak akses)
+Docs/                    dokumentasi ini
+```
+
+## 6. Database
+
+### Relasi
+
+```
+users ──< project_user >── projects ──< tasks ──< comments
+  │                           │           │  │
+  └── owner_id ───────────────┘           │  └── reporter_id ──> users (kosong jika user dihapus)
+                                          └──── assignee_id ──> users (boleh kosong)
+```
+
+- Satu user bisa menjadi anggota banyak project lewat tabel `project_user`. Pemilik project juga tercatat sebagai anggota.
+- Menghapus project ikut menghapus task dan komentarnya.
+- Menghapus user mengosongkan `assignee_id`, `reporter_id`, dan `comments.user_id` miliknya (task dan komentar tetap ada, ditampilkan sebagai "User dihapus"), dan menghapus keanggotaannya di `project_user`. Project yang ia miliki ikut terhapus (`owner_id` cascade), karena itu aplikasi menolak menghapus user yang masih memiliki project.
+
+### Tabel aplikasi
+
+**users** (bawaan Laravel, ditambah `username` dan `role`)
+
+| Kolom | Keterangan |
+|---|---|
+| `username` | Unik, 3–30 karakter, disimpan huruf kecil (huruf, angka, `.`, `_`) |
+| `role` | `superadmin` / `manager` / `supervisor` / `staff` (bawaan: `staff`) |
+| `email` | Unik |
+| `password` | Hash bcrypt |
+
+**projects**
+
+| Kolom | Keterangan |
+|---|---|
+| `name` | Nama project |
+| `key` | Kode unik, misalnya `WTO`; dipakai di URL dan nomor task |
+| `description` | Opsional |
+| `owner_id` | Pemilik (→ users) |
+| `task_counter` | Nomor task terakhir yang pernah dibuat |
+
+**project_user**: `project_id`, `user_id` (pasangan unik).
+
+**tasks**
+
+| Kolom | Keterangan |
+|---|---|
+| `project_id` | → projects |
+| `number` | Nomor task di project itu (unik per project) |
+| `title`, `description` | Judul dan deskripsi |
+| `type` | `task` / `bug` / `story` |
+| `priority` | `lowest` / `low` / `medium` / `high` / `highest` |
+| `status` | `todo` / `in_progress` / `in_review` / `done` / `take_out` (dibatalkan) |
+| `assignee_id` | → users, boleh kosong |
+| `reporter_id` | → users, pembuat task (kosong jika user-nya dihapus) |
+| `due_date` | Tenggat, opsional |
+| `position` | Urutan kartu di dalam kolom board |
+
+**comments**: `task_id`, `user_id` (kosong jika user-nya dihapus), `body`.
+
+Tabel `sessions`, `cache`, `jobs`, `failed_jobs`, dan `password_reset_tokens` adalah bawaan Laravel.
+
+### Mengubah struktur tabel
+
+Selalu lewat **migration baru**, jangan mengedit migration lama yang sudah dijalankan:
+
+```powershell
+php artisan make:migration add_xxx_to_tasks_table
+php artisan migrate
+```
+
+Setelah itu perbarui juga `database/db_itms.sql`, karena file itu tidak ikut berubah otomatis.
+
+## 7. Daftar rute
+
+Semua rute selain login wajib login. Rute di dalam `/projects/{project}` hanya untuk anggota project (dan superadmin).
+
+| Method | URL | Fungsi |
+|---|---|---|
+| GET/POST | `/login` | Form dan proses login |
+| POST | `/logout` | Keluar |
+| GET | `/` | Dashboard |
+| GET | `/users` | Kelola user (superadmin) |
+| GET | `/users/create` | Form tambah user (superadmin) |
+| POST | `/users` | Simpan user baru (superadmin) |
+| GET | `/users/{id}/edit` | Form edit user (superadmin) |
+| PUT | `/users/{id}` | Simpan perubahan user (superadmin) |
+| DELETE | `/users/{id}` | Hapus user (superadmin) |
+| PATCH | `/users/{id}/role` | Ubah role user (superadmin) |
+| GET | `/projects` | Daftar project |
+| GET/POST | `/projects/create`, `/projects` | Buat project |
+| GET | `/projects/{key}` | Diarahkan ke board |
+| GET/PUT/DELETE | `/projects/{key}/settings`, `/projects/{key}` | Pengaturan, simpan, hapus project |
+| POST/DELETE | `/projects/{key}/members`, `/projects/{key}/members/{user}` | Tambah/keluarkan anggota |
+| GET | `/projects/{key}/board` | Board kanban |
+| GET | `/projects/{key}/tasks` | Backlog |
+| GET/POST | `/projects/{key}/tasks/create`, `/projects/{key}/tasks` | Buat task |
+| GET | `/projects/{key}/tasks/{nomor}` | Detail task |
+| GET/PUT/DELETE | `/projects/{key}/tasks/{nomor}/edit`, `/projects/{key}/tasks/{nomor}` | Edit, simpan, hapus task |
+| PATCH | `/projects/{key}/tasks/{nomor}/move` | Dipanggil oleh drag & drop board (JSON) |
+| POST/DELETE | `/projects/{key}/tasks/{nomor}/comments[/{id}]` | Tambah/hapus komentar |
+
+URL memakai **kode project** dan **nomor task**, misalnya `/projects/WTO/tasks/4` untuk task `WTO-4`. Task selalu dicari di dalam project yang ada di URL (*scoped binding*), jadi `/projects/AAA/tasks/1` tidak akan pernah membuka task milik project lain.
+
+Daftar lengkap: `php artisan route:list --except-vendor`.
+
+## 8. Cara kerja bagian penting
+
+### Nomor task
+
+`Project::createTask()` di [app/Models/Project.php](../app/Models/Project.php) mengunci baris project (`lockForUpdate`) di dalam transaksi, menaikkan `task_counter`, lalu memakai angka itu sebagai nomor task. Dengan begitu, dua orang yang membuat task bersamaan tidak akan mendapat nomor yang sama, dan nomor yang sudah dipakai tidak pernah muncul lagi.
+
+### Drag & drop board
+
+1. [resources/js/board.js](../resources/js/board.js) memasang SortableJS di keempat kolom.
+2. Setelah kartu dilepas, browser mengirim `PATCH /projects/{key}/tasks/{nomor}/move` berisi `status` kolom tujuan dan `order`, yaitu urutan nomor task di kolom itu.
+3. `TaskController@move` menyimpan status baru dan menulis ulang kolom `position` untuk kolom tersebut. Hanya task milik project itu yang diproses.
+4. Kalau server menolak, misalnya karena koneksi putus, halaman dimuat ulang supaya tampilan kembali sesuai data.
+
+### Login dengan email atau username
+
+`AuthController@login` membaca satu isian `login`. Kalau isinya mengandung `@`, isian dicocokkan dengan kolom `email`; kalau tidak, dicocokkan dengan `username` setelah diubah ke huruf kecil. Percobaan login dibatasi 6 kali per menit.
+
+### Pencarian
+
+Pencarian memakai `whereLike`, sehingga huruf besar dan kecil tidak dibedakan, termasuk di PostgreSQL. Ketikan `12` atau `WTO-12` juga mencocokkan nomor task.
+
+## 9. Testing
+
+Ada 36 test fitur di dua file (ditambah 1 contoh unit test bawaan Laravel):
+- [tests/Feature/TasklistTest.php](../tests/Feature/TasklistTest.php): login, tidak ada halaman daftar, username, nomor task, akses anggota, drag & drop, komentar, anggota, pencarian, dan dashboard.
+- [tests/Feature/RolesTest.php](../tests/Feature/RolesTest.php): hak akses setiap role, halaman Kelola user, tambah, edit, dan hapus user (hanya superadmin, dengan validasi; riwayat task/komentar tetap ada), dan perintah `user:create` serta `user:role`.
+
+```powershell
+php artisan test
+```
+
+Test memakai database PostgreSQL **terpisah** bernama `tasklist_testing` (diatur di [phpunit.xml](../phpunit.xml)), yang dikosongkan setiap kali test berjalan. Database aplikasi `db_itms` tidak tersentuh. Kalau `tasklist_testing` belum ada, buat dulu database kosong dengan nama itu.
+
+## 10. Mengubah tampilan
+
+- Warna, ukuran, dan gaya ada di [resources/css/app.css](../resources/css/app.css). Warna utama diatur di variabel `--tl-primary` di bagian atas file.
+- Setiap kali file di `resources/css` atau `resources/js` diubah, jalankan `npm run build`, lalu refresh browser dengan `Ctrl+F5`.
+- Selama mengedit tampilan, `npm run dev` bisa dipakai supaya perubahan langsung terlihat tanpa build ulang. Server `php artisan serve` tetap harus berjalan di terminal lain.
+- File Blade (`resources/views`) tidak perlu di-build. Cukup refresh browser.
+
+## 11. Masalah yang sering muncul
+
+**Halaman "Not Found" atau tidak bisa dibuka di `localhost`**
+XAMPP berjalan sebagai Windows service dan memakai port 80, 443 (Apache), dan 3306 (MySQL), sehingga bentrok dengan Laragon. Aplikasi ini cukup dijalankan dengan `php artisan serve`, yang tidak memakai Apache. Kalau ingin memakai Laragon, matikan dulu service XAMPP di PowerShell (Administrator):
+```powershell
+Stop-Service Apache2.4, mysql
+```
+
+**`php artisan serve` berhenti sendiri**
+Server ini restart otomatis setiap kali `.env` diubah, dan kadang berhenti total setelahnya. Jalankan lagi `php artisan serve --port=8010`.
+
+**Composer gagal mengekstrak paket**
+Pastikan `extension=zip` aktif di `php.ini` PHP 8.2 (`C:\laragon\bin\php\php-8.2.35\php.ini`).
+
+**Error koneksi database `no password supplied`**
+`DB_PASSWORD` di `.env` masih kosong.
+
+**Di DBeaver muncul "there is no transaction in progress"**
+Hanya peringatan karena DBeaver berjalan dalam mode auto-commit; datanya tetap tersimpan. Pastikan SQL Editor tersambung ke database `db_itms`, bukan `postgres`.
+
+**Perubahan CSS/JS tidak muncul**
+Jalankan `npm run build`, lalu refresh dengan `Ctrl+F5`.
+
+## 12. Yang belum ada
+
+Hal-hal berikut belum dibuat dan bisa menjadi pengembangan berikutnya:
+
+- Lupa password / reset password (tabel `password_reset_tokens` sudah ada, fiturnya belum).
+- Verifikasi email.
+- Edit profil (nama, username, password) dan hapus akun.
+- Lampiran file di task.
+- Riwayat perubahan task (siapa mengubah apa).
+- Notifikasi (misalnya saat di-assign atau dikomentari).
+- Sprint, label, dan subtask.
+- Format teks (Markdown) di deskripsi dan komentar. Saat ini teks ditampilkan apa adanya.
