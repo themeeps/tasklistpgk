@@ -46,7 +46,7 @@ Proyek ini awalnya diminta dengan Laravel 11. Laravel 11 sudah tidak mendapat up
 ### Langkah pertama kali
 
 ```powershell
-cd C:\laragon\www\tasklist
+cd C:\laragon\www\itms
 
 composer install          # atau: php C:\laragon\bin\composer\composer.phar install
 npm install
