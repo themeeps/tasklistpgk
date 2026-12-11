@@ -27,8 +27,9 @@ class TaskRequest extends FormRequest
             'priority' => ['required', Rule::enum(TaskPriority::class)],
             'status' => ['required', Rule::enum(TaskStatus::class)],
             // Tasks can only be assigned to members of this project.
-            'assignee_id' => [
-                'nullable', 'integer',
+            'assignee_ids' => ['nullable', 'array', 'max:50'],
+            'assignee_ids.*' => [
+                'integer', 'distinct',
                 Rule::exists('project_user', 'user_id')->where('project_id', $project->id),
             ],
             'due_date' => ['nullable', 'date'],
@@ -42,7 +43,8 @@ class TaskRequest extends FormRequest
             'description' => 'deskripsi',
             'type' => 'tipe',
             'priority' => 'prioritas',
-            'assignee_id' => 'assignee',
+            'assignee_ids' => 'assignee',
+            'assignee_ids.*' => 'assignee',
             'due_date' => 'tenggat',
         ];
     }

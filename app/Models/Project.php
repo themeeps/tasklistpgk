@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 class Project extends Model
@@ -57,20 +58,26 @@ class Project extends Model
     /**
      * Create a task with the next number for this project (TL-1, TL-2, ...).
      * The project row is locked so two people creating tasks at once never get the same number.
+     * Pass "assignee_ids" (user ids) to assign it to one or more members.
      */
     public function createTask(array $attributes): Task
     {
-        return DB::transaction(function () use ($attributes) {
+        $assigneeIds = Arr::pull($attributes, 'assignee_ids') ?? [];
+
+        return DB::transaction(function () use ($attributes, $assigneeIds) {
             $project = static::whereKey($this->getKey())->lockForUpdate()->firstOrFail();
             $project->increment('task_counter');
 
             $status = $attributes['status'] ?? 'todo';
             $position = (int) $project->tasks()->where('status', $status)->max('position') + 1;
 
-            return $project->tasks()->create($attributes + [
+            $task = $project->tasks()->create($attributes + [
                 'number' => $project->task_counter,
                 'position' => $position,
             ]);
+            $task->assignees()->sync($assigneeIds);
+
+            return $task;
         });
     }
 }

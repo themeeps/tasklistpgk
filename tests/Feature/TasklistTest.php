@@ -144,8 +144,47 @@ class TasklistTest extends TestCase
         $this->projectFor($user);
 
         $this->actingAs($user)
-            ->post('/projects/TL/tasks', $this->taskData(['assignee_id' => $outsider->id]))
-            ->assertSessionHasErrors('assignee_id');
+            ->post('/projects/TL/tasks', $this->taskData(['assignee_ids' => [$outsider->id]]))
+            ->assertSessionHasErrors('assignee_ids.0');
+        $this->assertSame(0, Task::count());
+    }
+
+    public function test_a_task_can_have_several_assignees(): void
+    {
+        $owner = User::factory()->create(['name' => 'Ani']);
+        $budi = User::factory()->create(['name' => 'Budi']);
+        $cici = User::factory()->create(['name' => 'Cici']);
+        $other = User::factory()->create(['name' => 'Dodi']);
+        $project = $this->projectFor($owner);
+        $project->members()->attach([$budi->id, $cici->id, $other->id]);
+
+        $this->actingAs($owner)
+            ->post('/projects/TL/tasks', $this->taskData(['assignee_ids' => [$budi->id, $cici->id]]))
+            ->assertRedirect('/projects/TL/tasks/1');
+        $task = Task::firstOrFail();
+        $this->assertSame(['Budi', 'Cici'], $task->assignees->pluck('name')->all());
+
+        // Every assignee sees it on their dashboard and may move it; other members may not.
+        $this->actingAs($budi)->get('/')->assertSee('Bikin halaman login');
+        $this->actingAs($cici)->get('/')->assertSee('Bikin halaman login');
+        $this->actingAs($other)->get('/')->assertDontSee('Bikin halaman login');
+        $this->actingAs($cici)->patchJson('/projects/TL/tasks/1/move', ['status' => 'in_progress', 'order' => [1]])->assertOk();
+        $this->actingAs($other)->patchJson('/projects/TL/tasks/1/move', ['status' => 'done', 'order' => [1]])->assertForbidden();
+
+        // The backlog filter finds the task by any of its assignees.
+        $numbers = fn (string $assignee) => $this->actingAs($owner)->get("/projects/TL/tasks?assignee={$assignee}")
+            ->viewData('tasks')->pluck('number')->all();
+        $this->assertSame([1], $numbers((string) $cici->id));
+        $this->assertSame([], $numbers((string) $other->id));
+        $this->assertSame([], $numbers('none'));
+
+        // Editing replaces the list; ticking nobody leaves the task unassigned.
+        $form = $this->taskData(['status' => 'in_progress']);
+        $this->actingAs($owner)->put('/projects/TL/tasks/1', $form + ['assignee_ids' => [$other->id]])->assertSessionHasNoErrors();
+        $this->assertSame(['Dodi'], $task->fresh()->assignees->pluck('name')->all());
+        $this->actingAs($owner)->put('/projects/TL/tasks/1', $form)->assertSessionHasNoErrors();
+        $this->assertTrue($task->fresh()->assignees->isEmpty());
+        $this->assertSame([1], $numbers('none'));
     }
 
     public function test_board_move_changes_status_and_order(): void
@@ -207,19 +246,20 @@ class TasklistTest extends TestCase
 
         $this->actingAs($member)->get('/projects/TL/settings')->assertForbidden();
 
-        $task = $project->createTask($this->taskData(['reporter_id' => $owner->id, 'assignee_id' => $member->id]));
+        $task = $project->createTask($this->taskData(['reporter_id' => $owner->id, 'assignee_ids' => [$member->id, $budi->id]]));
         $this->actingAs($owner)->delete("/projects/TL/members/{$member->id}")->assertRedirect();
 
+        // Only the removed member is taken off the task; the other assignee stays.
         $this->assertFalse($project->hasMember($member));
-        $this->assertNull($task->fresh()->assignee_id);
+        $this->assertSame([$budi->id], $task->fresh()->assignees->modelKeys());
     }
 
     public function test_dashboard_lists_my_open_tasks(): void
     {
         $user = User::factory()->create();
         $project = $this->projectFor($user);
-        $project->createTask($this->taskData(['title' => 'Tugas terbuka', 'assignee_id' => $user->id, 'reporter_id' => $user->id]));
-        $project->createTask($this->taskData(['title' => 'Tugas selesai', 'status' => 'done', 'assignee_id' => $user->id, 'reporter_id' => $user->id]));
+        $project->createTask($this->taskData(['title' => 'Tugas terbuka', 'assignee_ids' => [$user->id], 'reporter_id' => $user->id]));
+        $project->createTask($this->taskData(['title' => 'Tugas selesai', 'status' => 'done', 'assignee_ids' => [$user->id], 'reporter_id' => $user->id]));
 
         $this->actingAs($user)->get('/')->assertOk()->assertSee('Tugas terbuka')->assertDontSee('Tugas selesai');
     }
@@ -271,7 +311,7 @@ class TasklistTest extends TestCase
         $user = User::factory()->create();
         $project = $this->projectFor($user);
         $make = fn (string $title, string $status) => $project->createTask($this->taskData([
-            'title' => $title, 'status' => $status, 'assignee_id' => $user->id, 'reporter_id' => $user->id, 'due_date' => today()->subDays(3),
+            'title' => $title, 'status' => $status, 'assignee_ids' => [$user->id], 'reporter_id' => $user->id, 'due_date' => today()->subDays(3),
         ]));
         $make('Masih jalan', 'todo');
         $make('Sudah beres', 'done');

@@ -53,26 +53,26 @@ class DatabaseSeeder extends Seeder
         $project->members()->attach([$demo->id, $rina->id]);
 
         $tasks = [
-            ['Desain halaman beranda', 'story', 'high', 'done', $rina, -10],
-            ['Setup project Laravel & database', 'task', 'highest', 'done', $demo, -12],
-            ['Halaman daftar produk dengan filter kategori', 'story', 'high', 'in_review', $demo, 2],
-            ['Keranjang belanja', 'story', 'highest', 'in_progress', $demo, 5],
-            ['Tombol checkout tidak merespons di Safari', 'bug', 'high', 'in_progress', $rina, -1],
-            ['Integrasi payment gateway', 'story', 'high', 'todo', null, 14],
-            ['Email konfirmasi pesanan', 'task', 'medium', 'todo', $rina, 10],
-            ['Gambar produk pecah di layar kecil', 'bug', 'medium', 'todo', null, null],
-            ['Halaman FAQ', 'task', 'low', 'todo', null, null],
-            ['Optimasi ukuran gambar', 'task', 'lowest', 'todo', $demo, null],
+            ['Desain halaman beranda', 'story', 'high', 'done', [$rina], -10],
+            ['Setup project Laravel & database', 'task', 'highest', 'done', [$demo], -12],
+            ['Halaman daftar produk dengan filter kategori', 'story', 'high', 'in_review', [$demo], 2],
+            ['Keranjang belanja', 'story', 'highest', 'in_progress', [$demo, $rina], 5],
+            ['Tombol checkout tidak merespons di Safari', 'bug', 'high', 'in_progress', [$rina], -1],
+            ['Integrasi payment gateway', 'story', 'high', 'todo', [], 14],
+            ['Email konfirmasi pesanan', 'task', 'medium', 'todo', [$rina], 10],
+            ['Gambar produk pecah di layar kecil', 'bug', 'medium', 'todo', [], null],
+            ['Halaman FAQ', 'task', 'low', 'todo', [], null],
+            ['Optimasi ukuran gambar', 'task', 'lowest', 'todo', [$demo], null],
         ];
 
-        foreach ($tasks as [$title, $type, $priority, $status, $assignee, $dueInDays]) {
+        foreach ($tasks as [$title, $type, $priority, $status, $assignees, $dueInDays]) {
             $project->createTask([
                 'title' => $title,
                 'description' => "Detail untuk: {$title}.",
                 'type' => $type,
                 'priority' => $priority,
                 'status' => $status,
-                'assignee_id' => $assignee?->id,
+                'assignee_ids' => array_map(fn ($user) => $user->id, $assignees),
                 'reporter_id' => $demo->id,
                 'due_date' => $dueInDays === null ? null : today()->addDays($dueInDays),
             ]);

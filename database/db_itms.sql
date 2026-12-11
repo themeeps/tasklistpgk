@@ -11,7 +11,7 @@
 --   GANTI password ini setelah login pertama.
 -- =====================================================================
 
-DROP TABLE IF EXISTS comments, tasks, project_user, projects, sessions, password_reset_tokens,
+DROP TABLE IF EXISTS comments, task_user, tasks, project_user, projects, sessions, password_reset_tokens,
     cache, cache_locks, jobs, job_batches, failed_jobs, users, migrations CASCADE;
 
 -- ---------------------------------------------------------------------
@@ -138,7 +138,6 @@ CREATE TABLE tasks (
     type        VARCHAR(20) NOT NULL DEFAULT 'task',    -- task | bug | story
     priority    VARCHAR(20) NOT NULL DEFAULT 'medium',  -- lowest | low | medium | high | highest
     status      VARCHAR(20) NOT NULL DEFAULT 'todo',    -- todo | in_progress | in_review | done | take_out (dibatalkan)
-    assignee_id BIGINT NULL REFERENCES users (id) ON DELETE SET NULL,
     reporter_id BIGINT NULL CONSTRAINT tasks_reporter_id_foreign REFERENCES users (id) ON DELETE SET NULL,  -- NULL = user dihapus
     due_date    DATE NULL,
     position    INTEGER NOT NULL DEFAULT 0,             -- urutan kartu di kolom board
@@ -147,6 +146,17 @@ CREATE TABLE tasks (
     CONSTRAINT tasks_project_id_number_unique UNIQUE (project_id, number)
 );
 CREATE INDEX tasks_project_id_status_position_index ON tasks (project_id, status, position);
+
+-- Assignee task: satu task bisa di-assign ke beberapa anggota project.
+CREATE TABLE task_user (
+    id         BIGSERIAL PRIMARY KEY,
+    task_id    BIGINT NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+    user_id    BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    created_at TIMESTAMP(0) WITHOUT TIME ZONE NULL,
+    updated_at TIMESTAMP(0) WITHOUT TIME ZONE NULL,
+    CONSTRAINT task_user_task_id_user_id_unique UNIQUE (task_id, user_id)
+);
+CREATE INDEX task_user_user_id_index ON task_user (user_id);
 
 CREATE TABLE comments (
     id         BIGSERIAL PRIMARY KEY,
@@ -169,7 +179,8 @@ INSERT INTO migrations (id, migration, batch) VALUES
     (5, '2026_12_07_000002_create_tasks_table', 1),
     (6, '2026_12_08_000001_add_username_to_users_table', 1),
     (7, '2026_12_08_000002_add_role_to_users_table', 1),
-    (8, '2026_12_08_000003_keep_history_when_user_deleted', 1);
+    (8, '2026_12_08_000003_keep_history_when_user_deleted', 1),
+    (9, '2026_12_11_000001_create_task_user_table', 1);
 
 -- Satu akun superadmin. Password awal: "password" (hash bcrypt) - ganti setelah login pertama.
 -- Tidak ada pendaftaran mandiri: user lain dibuat superadmin di menu Kelola user -> Tambah user.

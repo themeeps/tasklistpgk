@@ -103,7 +103,7 @@
                         @else
                             <p class="small text-muted mb-3">
                                 Akun ini tidak bisa login lagi. Ia dikeluarkan dari {{ $user->projects_count }} project,
-                                {{ $user->assigned_tasks_count }} task yang ditugaskan kepadanya menjadi belum di-assign,
+                                dilepas dari {{ $user->assigned_tasks_count }} task yang ditugaskan kepadanya,
                                 dan task serta komentar yang ia buat tetap ada dengan nama "User dihapus".
                             </p>
                             <form method="POST" action="{{ route('users.destroy', $user) }}"

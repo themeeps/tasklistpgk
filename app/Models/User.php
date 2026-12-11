@@ -92,9 +92,10 @@ class User extends Authenticatable
         return $this->hasMany(Project::class, 'owner_id');
     }
 
-    public function assignedTasks(): HasMany
+    /** Tasks this user is one of the assignees of. */
+    public function assignedTasks(): BelongsToMany
     {
-        return $this->hasMany(Task::class, 'assignee_id');
+        return $this->belongsToMany(Task::class)->withTimestamps();
     }
 
     /** A stable avatar colour per user, so people are easy to tell apart on the board. */

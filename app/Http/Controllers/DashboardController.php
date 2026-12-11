@@ -14,8 +14,10 @@ class DashboardController extends Controller
     {
         $user = $request->user();
 
+        $assignedToMe = fn ($q) => $q->whereKey($user->id);
+
         $myTasks = Task::with('project')
-            ->where('assignee_id', $user->id)
+            ->whereHas('assignees', $assignedToMe)
             ->whereNotIn('status', TaskStatus::closed())
             ->whereIn('project_id', $user->projects()->select('projects.id'))
             ->orderByRaw('due_date is null, due_date')
@@ -34,7 +36,7 @@ class DashboardController extends Controller
             ->latest('projects.updated_at')
             ->get();
 
-        $mine = Task::where('assignee_id', $user->id)
+        $mine = Task::whereHas('assignees', $assignedToMe)
             ->whereIn('project_id', $user->projects()->select('projects.id'));
 
         $stats = [

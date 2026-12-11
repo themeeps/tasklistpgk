@@ -48,11 +48,8 @@
                             <td><a href="{{ route('projects.tasks.show', [$project, $task]) }}" class="text-body text-decoration-none fw-medium">{{ $task->title }}</a></td>
                             <td>@include('partials.status-badge', ['status' => $task->status])</td>
                             <td>@include('partials.priority-pill', ['priority' => $task->priority])</td>
-                            <td class="text-nowrap">
-                                <span class="d-inline-flex align-items-center gap-2">
-                                    @include('partials.avatar', ['user' => $task->assignee])
-                                    <span class="small {{ $task->assignee ? '' : 'text-muted' }}">{{ $task->assignee?->name ?? 'Belum di-assign' }}</span>
-                                </span>
+                            <td class="text-nowrap" style="max-width: 260px">
+                                @include('partials.assignees', ['users' => $task->assignees, 'max' => 3, 'names' => true])
                             </td>
                             <td class="text-nowrap small">
                                 @if($task->due_date)

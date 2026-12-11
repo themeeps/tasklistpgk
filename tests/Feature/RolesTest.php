@@ -118,7 +118,7 @@ class RolesTest extends TestCase
         $project = $this->project($owner, [$staff, $supervisor]);
 
         // Staff still works on tasks assigned to them...
-        $project->tasks()->where('number', 1)->update(['assignee_id' => $staff->id]);
+        $project->tasks()->where('number', 1)->first()->assignees()->attach($staff);
         $this->actingAs($staff)->get('/projects/TL/tasks/1')->assertOk()->assertDontSee('Hapus task');
         $this->actingAs($staff)->patchJson('/projects/TL/tasks/1/move', ['status' => 'done', 'order' => [1]])->assertOk();
         // ...but cannot delete them.
@@ -314,7 +314,7 @@ class RolesTest extends TestCase
         $project = $this->project($owner, [$rina]);
 
         $task = $project->createTask(['title' => 'Dari Rina', 'type' => 'bug', 'priority' => 'high', 'status' => 'todo',
-            'reporter_id' => $rina->id, 'assignee_id' => $rina->id]);
+            'reporter_id' => $rina->id, 'assignee_ids' => [$rina->id]]);
         $task->comments()->create(['user_id' => $rina->id, 'body' => 'Komentar Rina']);
 
         $this->actingAs($admin)->delete("/users/{$rina->id}")->assertRedirect('/users');
@@ -322,7 +322,7 @@ class RolesTest extends TestCase
         $this->assertModelMissing($rina);
         $task->refresh();
         $this->assertNull($task->reporter_id);
-        $this->assertNull($task->assignee_id);
+        $this->assertTrue($task->assignees->isEmpty());
         $this->assertDatabaseHas('comments', ['body' => 'Komentar Rina', 'user_id' => null]);
         $this->assertFalse($project->hasMember($rina));
 
@@ -364,7 +364,7 @@ class RolesTest extends TestCase
         $other = User::factory()->create();
         $supervisor = User::factory()->supervisor()->create();
         $project = $this->project($creator, [$assignee, $other]);   // TL-1, created by $creator
-        $project->tasks()->where('number', 1)->update(['assignee_id' => $assignee->id]);
+        $project->tasks()->where('number', 1)->first()->assignees()->attach($assignee);
         $move = fn (User $user, string $status) => $this->actingAs($user)
             ->patchJson('/projects/TL/tasks/1/move', ['status' => $status, 'order' => [1]]);
 
@@ -379,7 +379,7 @@ class RolesTest extends TestCase
         $move(User::factory()->superadmin()->create(), 'done')->assertOk();
 
         // The Status field in the edit form follows the same rule; other fields stay editable.
-        $form = ['title' => 'Judul baru', 'type' => 'task', 'priority' => 'medium', 'assignee_id' => $assignee->id];
+        $form = ['title' => 'Judul baru', 'type' => 'task', 'priority' => 'medium', 'assignee_ids' => [$assignee->id]];
         $this->actingAs($other)->get('/projects/TL/tasks/1/edit')->assertSee('Hanya assignee, pembuat task, atau supervisor');
         $this->actingAs($other)->put('/projects/TL/tasks/1', $form + ['status' => 'todo'])->assertSessionHasErrors('status');
         $this->actingAs($other)->put('/projects/TL/tasks/1', $form + ['status' => 'done'])->assertSessionHasNoErrors();

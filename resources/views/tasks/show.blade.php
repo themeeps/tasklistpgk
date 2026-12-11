@@ -87,7 +87,13 @@
                 <div class="card-header fw-semibold">Detail</div>
                 <dl class="card-body detail-list mb-0 small">
                     <dt>Assignee</dt>
-                    <dd class="d-flex align-items-center gap-2">@include('partials.avatar', ['user' => $task->assignee]) {{ $task->assignee?->name ?? 'Belum di-assign' }}</dd>
+                    <dd class="d-flex flex-column gap-2">
+                        @forelse($task->assignees as $assignee)
+                            <span class="d-flex align-items-center gap-2">@include('partials.avatar', ['user' => $assignee]) {{ $assignee->name }}</span>
+                        @empty
+                            <span class="d-flex align-items-center gap-2">@include('partials.avatar', ['user' => null]) <span class="text-muted">Belum di-assign</span></span>
+                        @endforelse
+                    </dd>
 
                     <dt>Reporter</dt>
                     <dd class="d-flex align-items-center gap-2">@include('partials.avatar', ['user' => $task->reporter]) {{ $task->reporter->name }}</dd>

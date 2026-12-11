@@ -52,7 +52,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/board', [TaskController::class, 'board'])->name('board');
 
             Route::get('/tasks', [TaskController::class, 'index'])->name('tasks.index');
-            // Changing tasks: not for managers, who only monitor (ProjectPolicy::work).
+            // Creating and editing tasks: members, managers and supervisors (ProjectPolicy::work).
             Route::middleware('can:work,project')->group(function () {
                 Route::get('/tasks/create', [TaskController::class, 'create'])->name('tasks.create');
                 Route::post('/tasks', [TaskController::class, 'store'])->name('tasks.store');

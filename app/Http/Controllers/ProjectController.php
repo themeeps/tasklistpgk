@@ -171,8 +171,8 @@ class ProjectController extends Controller
 
         DB::transaction(function () use ($project, $user) {
             $project->members()->detach($user->id);
-            // Their open tasks in this project become unassigned.
-            $project->tasks()->where('assignee_id', $user->id)->update(['assignee_id' => null]);
+            // They are taken off every task of this project they were assigned to.
+            $user->assignedTasks()->detach($project->tasks()->pluck('id'));
         });
 
         return back()->with('success', "{$user->name} dikeluarkan dari project.");

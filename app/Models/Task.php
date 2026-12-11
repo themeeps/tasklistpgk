@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Task extends Model
@@ -17,7 +18,7 @@ class Task extends Model
 
     protected $fillable = [
         'project_id', 'number', 'title', 'description', 'type', 'priority', 'status',
-        'assignee_id', 'reporter_id', 'due_date', 'position',
+        'reporter_id', 'due_date', 'position',
     ];
 
     protected function casts(): array
@@ -41,9 +42,15 @@ class Task extends Model
         return $this->belongsTo(Project::class);
     }
 
-    public function assignee(): BelongsTo
+    /** A task can be assigned to several project members (pivot table task_user). */
+    public function assignees(): BelongsToMany
     {
-        return $this->belongsTo(User::class, 'assignee_id');
+        return $this->belongsToMany(User::class)->withTimestamps()->orderBy('name');
+    }
+
+    public function isAssignedTo(User $user): bool
+    {
+        return $this->assignees->contains($user);
     }
 
     public function reporter(): BelongsTo
@@ -88,7 +95,9 @@ class Task extends Model
             ->when($filters['type'] ?? null, fn (Builder $q, $v) => $q->where('type', $v))
             ->when($filters['priority'] ?? null, fn (Builder $q, $v) => $q->where('priority', $v))
             ->when($filters['assignee'] ?? null, function (Builder $q, $v) {
-                $v === 'none' ? $q->whereNull('assignee_id') : $q->where('assignee_id', $v);
+                $v === 'none'
+                    ? $q->whereDoesntHave('assignees')
+                    : $q->whereHas('assignees', fn (Builder $a) => $a->whereKey((int) $v));
             });
     }
 }

@@ -140,11 +140,12 @@ Setelah itu, user lain dibuat dan role-nya diatur dari halaman **Kelola user** d
   - Lima kolom: To Do, In Progress, In Review, Done, dan Take Out. **Take Out** untuk task yang dibatalkan: tidak dihitung sebagai task terbuka atau terlambat, dan tidak ikut dalam persentase progres project.
   - Kartu bisa digeser ke kolom lain atau diurutkan ulang. Perubahan langsung tersimpan.
   - Garis warna di tepi kiri kartu menunjukkan prioritas. Tenggat yang sudah lewat ditandai merah.
-- **Backlog**: tabel semua task. Tersedia pencarian (judul, deskripsi, atau nomor seperti `WTO-12`), filter status/tipe/prioritas/assignee, dan pembagian halaman per 25 task.
+- **Backlog**: tabel semua task. Tersedia pencarian (judul, deskripsi, atau nomor seperti `WTO-12`), filter status/tipe/prioritas/assignee (task ikut tampil jika orang itu salah satu assignee-nya), dan pembagian halaman per 25 task.
 - **Task**
   - Tipe: Task, Bug, atau Story.
   - Prioritas: Lowest, Low, Medium, High, atau Highest.
-  - Juga punya assignee, reporter, tenggat, deskripsi, dan komentar.
+  - Assignee bisa **lebih dari satu**. Di form task, centang anggota project yang mengerjakannya (kosongkan semua jika belum di-assign). Di board tampil sebagai avatar bertumpuk (maksimal 3, sisanya `+N`).
+  - Juga punya reporter, tenggat, deskripsi, dan komentar.
 - **Dashboard**:
   - statistik: task terbuka, lewat tenggat, selesai minggu ini, dan jumlah project;
   - daftar task yang ditugaskan ke saya (tidak tampil untuk Manager);
@@ -163,7 +164,7 @@ Hak akses ditentukan oleh dua hal: **role** user dan **keanggotaan** di project.
 | Menulis komentar | semua project | semua project | semua project | project yang diikuti |
 | Membuat project | ✅ | ✅ | ✅ | ✅ |
 | Membuat dan mengubah task | semua project | semua project | semua project | project yang diikuti |
-| Memindah task / mengubah status (drag & drop) | semua task | hanya task yang ia buat atau di-assign kepadanya | semua task | hanya task yang ia buat atau di-assign kepadanya |
+| Memindah task / mengubah status (drag & drop) | semua task | hanya task yang ia buat atau yang ia termasuk assignee-nya | semua task | hanya task yang ia buat atau yang ia termasuk assignee-nya |
 | Menambah/mengeluarkan anggota | semua project | semua project | semua project | project miliknya |
 | Menghapus task | semua project | semua project | semua project | ❌ |
 | Mengubah nama dan deskripsi project | semua project | project miliknya | project miliknya | project miliknya |
@@ -192,8 +193,8 @@ Komentar boleh dihapus oleh penulisnya, pemilik project, Manager, Supervisor, da
 - Superadmin tidak bisa mengubah role-nya sendiri, supaya tidak terkunci keluar dari halaman Kelola user.
 - Superadmin tidak bisa menghapus akunnya sendiri.
 - User yang masih menjadi pemilik project tidak bisa dihapus. Hapus project-nya dulu, supaya project tidak ikut terhapus tanpa sengaja.
-- Saat user dihapus: ia keluar dari semua project, task yang ditugaskan kepadanya menjadi belum di-assign, dan task yang ia laporkan serta komentarnya tetap ada dengan nama "User dihapus".
-- Task hanya bisa di-assign ke anggota project tersebut.
+- Saat user dihapus: ia keluar dari semua project, dilepas dari semua task yang ditugaskan kepadanya (assignee lain di task itu tetap), dan task yang ia laporkan serta komentarnya tetap ada dengan nama "User dihapus".
+- Task hanya bisa di-assign ke anggota project tersebut (satu atau beberapa orang).
 - Pemilik project tidak bisa dikeluarkan.
 - Anggota yang dikeluarkan otomatis dilepas dari semua task yang ditugaskan kepadanya di project itu.
 - Tombol yang tidak boleh dipakai (misalnya "Buat project" untuk staff, atau "Hapus task") disembunyikan. Kalau URL-nya tetap dibuka langsung, server menolak dengan 403.
@@ -232,7 +233,7 @@ app/
 
 database/
   migrations/            tabel projects, project_user, tasks, comments, kolom username & role,
-                         riwayat task/komentar tetap ada saat user dihapus
+                         riwayat task/komentar tetap ada saat user dihapus, task_user (multi-assignee)
   seeders/DatabaseSeeder.php   data contoh
   db_itms.sql            struktur tabel + akun superadmin dalam format PostgreSQL
 
@@ -251,7 +252,7 @@ resources/
     dashboard.blade.php
     projects/                 index, create, edit (pengaturan), board
     tasks/                    index (backlog), create, edit, show, _form
-    partials/                 komponen kecil: avatar, badge (status/prioritas/role), header project, filter
+    partials/                 komponen kecil: avatar, avatar assignee bertumpuk, badge (status/prioritas/role), header project, filter
 
 routes/web.php           semua rute aplikasi
 tests/Feature/           TasklistTest.php (fitur utama), RolesTest.php (role & hak akses)
@@ -266,12 +267,12 @@ Docs/                    dokumentasi ini
 users ──< project_user >── projects ──< tasks ──< comments
   │                           │           │  │
   └── owner_id ───────────────┘           │  └── reporter_id ──> users (kosong jika user dihapus)
-                                          └──── assignee_id ──> users (boleh kosong)
+                                          └──< task_user >── users (assignee, boleh lebih dari satu atau tidak ada)
 ```
 
 - Satu user bisa menjadi anggota banyak project lewat tabel `project_user`. Pemilik project juga tercatat sebagai anggota.
 - Menghapus project ikut menghapus task dan komentarnya.
-- Menghapus user mengosongkan `assignee_id`, `reporter_id`, dan `comments.user_id` miliknya (task dan komentar tetap ada, ditampilkan sebagai "User dihapus"), dan menghapus keanggotaannya di `project_user`. Project yang ia miliki ikut terhapus (`owner_id` cascade), karena itu aplikasi menolak menghapus user yang masih memiliki project.
+- Menghapus user menghapus baris `task_user` miliknya, mengosongkan `reporter_id` dan `comments.user_id` miliknya (task dan komentar tetap ada, ditampilkan sebagai "User dihapus"), dan menghapus keanggotaannya di `project_user`. Project yang ia miliki ikut terhapus (`owner_id` cascade), karena itu aplikasi menolak menghapus user yang masih memiliki project.
 
 ### Tabel aplikasi
 
@@ -306,10 +307,11 @@ users ──< project_user >── projects ──< tasks ──< comments
 | `type` | `task` / `bug` / `story` |
 | `priority` | `lowest` / `low` / `medium` / `high` / `highest` |
 | `status` | `todo` / `in_progress` / `in_review` / `done` / `take_out` (dibatalkan) |
-| `assignee_id` | → users, boleh kosong |
 | `reporter_id` | → users, pembuat task (kosong jika user-nya dihapus) |
 | `due_date` | Tenggat, opsional |
 | `position` | Urutan kartu di dalam kolom board |
+
+**task_user** (assignee task): `task_id`, `user_id` (pasangan unik). Satu task bisa punya banyak baris; tanpa baris berarti belum di-assign. Ikut terhapus jika task atau user-nya dihapus.
 
 **comments**: `task_id`, `user_id` (kosong jika user-nya dihapus), `body`.
 
@@ -328,7 +330,7 @@ Setelah itu perbarui juga `database/db_itms.sql`, karena file itu tidak ikut ber
 
 ## 7. Daftar rute
 
-Semua rute selain login wajib login. Rute di dalam `/projects/{project}` hanya untuk anggota project (dan superadmin).
+Semua rute selain login wajib login. Rute di dalam `/projects/{project}` hanya untuk anggota project, ditambah Manager, Supervisor, dan Superadmin.
 
 | Method | URL | Fungsi |
 |---|---|---|
@@ -367,7 +369,7 @@ Daftar lengkap: `php artisan route:list --except-vendor`.
 
 ### Drag & drop board
 
-1. [resources/js/board.js](../resources/js/board.js) memasang SortableJS di keempat kolom.
+1. [resources/js/board.js](../resources/js/board.js) memasang SortableJS di kelima kolom.
 2. Setelah kartu dilepas, browser mengirim `PATCH /projects/{key}/tasks/{nomor}/move` berisi `status` kolom tujuan dan `order`, yaitu urutan nomor task di kolom itu.
 3. `TaskController@move` menyimpan status baru dan menulis ulang kolom `position` untuk kolom tersebut. Hanya task milik project itu yang diproses.
 4. Kalau server menolak, misalnya karena koneksi putus, halaman dimuat ulang supaya tampilan kembali sesuai data.
@@ -382,8 +384,8 @@ Pencarian memakai `whereLike`, sehingga huruf besar dan kecil tidak dibedakan, t
 
 ## 9. Testing
 
-Ada 36 test fitur di dua file (ditambah 1 contoh unit test bawaan Laravel):
-- [tests/Feature/TasklistTest.php](../tests/Feature/TasklistTest.php): login, tidak ada halaman daftar, username, nomor task, akses anggota, drag & drop, komentar, anggota, pencarian, dan dashboard.
+Ada 37 test fitur di dua file (ditambah 1 contoh unit test bawaan Laravel):
+- [tests/Feature/TasklistTest.php](../tests/Feature/TasklistTest.php): login, tidak ada halaman daftar, username, nomor task, akses anggota, multi-assignee, drag & drop, komentar, anggota, pencarian, dan dashboard.
 - [tests/Feature/RolesTest.php](../tests/Feature/RolesTest.php): hak akses setiap role, halaman Kelola user, tambah, edit, dan hapus user (hanya superadmin, dengan validasi; riwayat task/komentar tetap ada), dan perintah `user:create` serta `user:role`.
 
 ```powershell
