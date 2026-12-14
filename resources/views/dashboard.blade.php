@@ -7,7 +7,10 @@
     <div class="welcome-banner mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
         <div>
             <div class="small opacity-75">{{ now()->translatedFormat('l, d F Y') }}</div>
-            <h1 class="h3 fw-bold mb-1">Halo, {{ auth()->user()->name }} 👋</h1>
+            <h1 class="h3 fw-bold mb-1 d-flex flex-wrap align-items-center gap-2">
+                <span>Halo, {{ auth()->user()->name }} 👋</span>
+                <span class="welcome-role badge rounded-pill bg-white bg-opacity-25 text-white fw-semibold" title="{{ auth()->user()->role->description() }}">{{ auth()->user()->role->label() }}</span>
+            </h1>
             <div class="opacity-75">
                 @if($isManager)
                     Pantau progres {{ $projects->count() }} project tim di bawah ini.

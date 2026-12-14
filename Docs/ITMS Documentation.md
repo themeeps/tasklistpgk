@@ -152,6 +152,7 @@ Setelah itu, user lain dibuat dan role-nya diatur dari halaman **Kelola user** d
   - **Catatan**: satu catatan bersama per task, tampil di samping komentar di halaman detail task. Komentar untuk diskusi, catatan untuk info yang terus diperbarui (progres, kendala, link penting). Bisa diubah oleh siapa saja yang boleh mengedit task; nama dan waktu perubahan terakhir ditampilkan.
   - **Riwayat catatan**: setiap kali catatan disimpan (dan isinya berubah), tercatat siapa yang mengubah, kapan, dan baris mana yang ditambah (hijau, `+`) atau dihapus (merah dicoret, `-`) dibanding versi sebelumnya. Baris yang diedit tampil sebagai satu baris dihapus lalu satu baris ditambah. Halaman task menampilkan 10 perubahan terakhir.
 - **Dashboard**:
+  - sapaan "Halo, {nama}" disertai role user (Superadmin/Manager/Supervisor/Staff);
   - statistik: task terbuka, lewat tenggat, selesai minggu ini, dan jumlah project;
   - daftar task yang ditugaskan ke saya (tidak tampil untuk Manager);
   - progres setiap project (untuk Manager tampil selebar halaman, tersusun beberapa kolom).
@@ -417,6 +418,7 @@ Test memakai database PostgreSQL **terpisah** bernama `tasklist_testing` (diatur
 ## 10. Mengubah tampilan
 
 - Warna, ukuran, dan gaya ada di [resources/css/app.css](../resources/css/app.css). Warna utama diatur di variabel `--tl-primary` di bagian atas file.
+- Ikon di tab browser (favicon) ada di [public/favicon.svg](../public/favicon.svg), sama dengan logo di sidebar. File ini tidak perlu di-build; kalau diganti, refresh dengan `Ctrl+F5` (browser sering menyimpan favicon lama).
 - Setiap kali file di `resources/css` atau `resources/js` diubah, jalankan `npm run build`, lalu refresh browser dengan `Ctrl+F5`.
 - Selama mengedit tampilan, `npm run dev` bisa dipakai supaya perubahan langsung terlihat tanpa build ulang. Server `php artisan serve` tetap harus berjalan di terminal lain.
 - File Blade (`resources/views`) tidak perlu di-build. Cukup refresh browser.
