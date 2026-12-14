@@ -24,10 +24,11 @@
                            data-move-url="{{ route('projects.tasks.move', [$project, $task]) }}"
                            @can('move', $task) data-movable @else title="Hanya assignee, pembuat task, atau supervisor yang bisa memindahkan kartu ini" @endcan>
                             <div class="task-card-title mb-2">{{ $task->title }}</div>
-                            @if($task->due_date || $task->comments_count)
-                                <div class="meta d-flex align-items-center gap-3 mb-2">
-                                    @if($task->due_date)
-                                        <span class="{{ $task->isOverdue() ? 'pill pill-danger' : '' }}" title="Tenggat">
+                            @php($showDue = $task->due_date && $task->status !== \App\Enums\TaskStatus::Done)
+                            @if($showDue || $task->comments_count)
+                                <div class="meta d-flex align-items-center gap-3 mb-2 {{ $task->comments_count ? '' : 'due-only' }}">
+                                    @if($showDue)
+                                        <span class="card-due {{ $task->isOverdue() ? 'pill pill-danger' : '' }}" title="Tenggat">
                                             <i class="bi bi-calendar-event"></i> {{ $task->due_date->translatedFormat('d M') }}
                                         </span>
                                     @endif

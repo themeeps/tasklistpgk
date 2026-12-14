@@ -138,7 +138,7 @@ CREATE TABLE tasks (
     notes       TEXT NULL,                              -- catatan bersama task (di samping komentar)
     notes_updated_by BIGINT NULL REFERENCES users (id) ON DELETE SET NULL,  -- terakhir mengubah catatan
     notes_updated_at TIMESTAMP(0) WITHOUT TIME ZONE NULL,
-    type       VARCHAR(20) NOT NULL DEFAULT 'task',    -- task | bug | story
+    type       VARCHAR(20) NOT NULL DEFAULT 'task',    -- task | bug | story | user_request
     priority    VARCHAR(20) NOT NULL DEFAULT 'medium',  -- lowest | low | medium | high | highest
     status      VARCHAR(20) NOT NULL DEFAULT 'todo',    -- todo | in_progress | in_review | done | take_out (dibatalkan)
     reporter_id BIGINT NULL CONSTRAINT tasks_reporter_id_foreign REFERENCES users (id) ON DELETE SET NULL,  -- NULL = user dihapus

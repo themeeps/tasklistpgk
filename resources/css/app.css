@@ -650,3 +650,7 @@ body {
     border-style: solid;
     border-color: var(--tl-border);
 }
+
+/* Board: a finished task no longer needs its due date, also right after it is dragged to Done */
+.board-list[data-status="done"] .card-due,
+.board-list[data-status="done"] .meta.due-only { display: none !important; }
