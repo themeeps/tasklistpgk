@@ -49,6 +49,35 @@ class TasklistTest extends TestCase
         $this->get('/login')->assertOk()->assertDontSee('Daftar');
     }
 
+    public function test_every_user_can_change_their_own_password(): void
+    {
+        $user = User::factory()->create(['username' => 'rina']);   // staff, password "password"
+        $change = fn (array $data) => $this->actingAs($user)->from('/password')->put('/password', $data);
+
+        $this->get('/password')->assertRedirect('/login');   // guests
+        $this->actingAs($user)->get('/password')->assertOk()->assertSee('Ubah password');
+        $this->actingAs($user)->get('/')->assertSee(route('password.edit'), false);   // link in the user menu
+
+        // Wrong current password, mismatched confirmation, too short, same as before.
+        $change(['current_password' => 'salah', 'password' => 'rahasia123', 'password_confirmation' => 'rahasia123'])
+            ->assertSessionHasErrors('current_password');
+        $change(['current_password' => 'password', 'password' => 'rahasia123', 'password_confirmation' => 'beda1234'])
+            ->assertSessionHasErrors('password');
+        $change(['current_password' => 'password', 'password' => 'pendek', 'password_confirmation' => 'pendek'])
+            ->assertSessionHasErrors('password');
+        $change(['current_password' => 'password', 'password' => 'password', 'password_confirmation' => 'password'])
+            ->assertSessionHasErrors('password');
+
+        $change(['current_password' => 'password', 'password' => 'rahasia123', 'password_confirmation' => 'rahasia123'])
+            ->assertSessionHasNoErrors()->assertRedirect('/password');
+
+        // Only the new password works from now on.
+        $this->post('/logout');
+        $this->post('/login', ['login' => 'rina', 'password' => 'password'])->assertSessionHasErrors('login');
+        $this->post('/login', ['login' => 'rina', 'password' => 'rahasia123'])->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($user);
+    }
+
     public function test_user_can_log_in_with_email_or_username(): void
     {
         $user = User::factory()->create(['username' => 'rina', 'email' => 'rina@example.com']);
@@ -226,6 +255,84 @@ class TasklistTest extends TestCase
         $this->actingAs($other)->delete("/projects/TL/tasks/1/comments/{$comment->id}")->assertForbidden();
         $this->actingAs($owner)->delete("/projects/TL/tasks/1/comments/{$comment->id}")->assertRedirect();
         $this->assertModelMissing($comment);
+    }
+
+    public function test_members_keep_a_shared_note_on_each_task(): void
+    {
+        $owner = User::factory()->create();
+        $member = User::factory()->create(['name' => 'Rina']);
+        $outsider = User::factory()->create();
+        $project = $this->projectFor($owner);
+        $project->members()->attach($member->id);
+        $project->createTask($this->taskData(['reporter_id' => $owner->id]));
+
+        $this->actingAs($owner)->get('/projects/TL/tasks/1')->assertOk()->assertSee('Catatan')->assertSee('Simpan catatan');
+
+        $this->actingAs($member)->put('/projects/TL/tasks/1/notes', ['notes' => 'Server staging: 10.0.0.5'])
+            ->assertRedirect('/projects/TL/tasks/1#notes');
+        $task = Task::firstOrFail();
+        $this->assertSame('Server staging: 10.0.0.5', $task->notes);
+        $this->assertSame($member->id, $task->notes_updated_by);
+
+        $this->actingAs($owner)->get('/projects/TL/tasks/1')->assertSee('Server staging: 10.0.0.5')->assertSee('Diubah Rina');
+
+        // Non-members cannot read or change it; emptying the field clears the note.
+        $this->actingAs($outsider)->put('/projects/TL/tasks/1/notes', ['notes' => 'Bukan urusanku'])->assertForbidden();
+        $this->actingAs($owner)->put('/projects/TL/tasks/1/notes', ['notes' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($task->fresh()->notes);
+    }
+
+    public function test_backlog_filters_open_in_a_popup_and_show_active_chips(): void
+    {
+        $user = User::factory()->create();
+        $project = $this->projectFor($user);
+        $project->createTask($this->taskData(['title' => 'Bug login', 'type' => 'bug', 'reporter_id' => $user->id]));
+        $project->createTask($this->taskData(['title' => 'Halaman FAQ', 'reporter_id' => $user->id]));
+
+        $this->actingAs($user)->get('/projects/TL/tasks')->assertOk()
+            ->assertSee('id="taskFilters"', false)->assertSee('Filter task')->assertDontSee('Reset semua');
+
+        $this->get('/projects/TL/tasks?type=bug&assignee=none')->assertOk()
+            ->assertSee('Tipe: Bug')->assertSee('Belum di-assign')->assertSee('Reset semua')
+            ->assertSee('Bug login')->assertDontSee('Halaman FAQ')
+            // Removing the "Tipe" chip keeps the other filter.
+            ->assertSee('href="'.url('/projects/TL/tasks?assignee=none').'"', false);
+
+        // The board shares the popup, without the status filter.
+        $this->get('/projects/TL/board')->assertOk()->assertSee('id="taskFilters"', false)->assertDontSee('tf-status-all');
+    }
+
+    public function test_note_history_shows_who_changed_which_lines(): void
+    {
+        $owner = User::factory()->create(['name' => 'Ani Pemilik']);
+        $rina = User::factory()->create(['name' => 'Rina Wijaya']);
+        $project = $this->projectFor($owner);
+        $project->members()->attach($rina->id);
+        $project->createTask($this->taskData(['reporter_id' => $owner->id]));
+        $save = fn (User $user, string $notes) => $this->actingAs($user)->put('/projects/TL/tasks/1/notes', ['notes' => $notes]);
+
+        $save($owner, "Server: 10.0.0.4\r\nPort: 22");
+        $save($rina, "Server: 10.0.0.5\r\nPort: 22");
+        $save($rina, "Server: 10.0.0.5\r\nPort: 22");   // unchanged: no new history entry
+
+        $task = Task::firstOrFail();
+        $this->assertSame("Server: 10.0.0.5\nPort: 22", $task->notes);
+        $this->assertSame(2, $task->noteRevisions()->count());
+
+        $this->actingAs($owner)->get('/projects/TL/tasks/1')->assertOk()
+            ->assertSee('Riwayat perubahan')
+            ->assertViewHas('noteHistory', function ($history) use ($rina, $owner) {
+                [$latest, $first] = $history->all();
+
+                return $latest['revision']->user_id === $rina->id
+                    && $latest['changes'] === [
+                        ['type' => '-', 'line' => 'Server: 10.0.0.4'],
+                        ['type' => '+', 'line' => 'Server: 10.0.0.5'],
+                    ]
+                    && $first['revision']->user_id === $owner->id
+                    && count($first['changes']) === 2;   // both lines added
+            })
+            ->assertSeeInOrder(['Rina Wijaya', 'Server: 10.0.0.4', 'Server: 10.0.0.5', 'Ani Pemilik']);
     }
 
     public function test_only_owner_manages_members_and_removed_members_lose_assignments(): void

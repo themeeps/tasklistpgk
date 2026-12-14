@@ -8,6 +8,8 @@ use App\Enums\TaskType;
 use App\Http\Requests\TaskRequest;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\TaskNoteRevision;
+use App\Support\LineDiff;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -87,9 +89,46 @@ class TaskController extends Controller
 
     public function show(Project $project, Task $task): View
     {
-        $task->load(['assignees', 'reporter', 'comments.user']);
+        $task->load(['assignees', 'reporter', 'notesEditor', 'comments.user']);
 
-        return view('tasks.show', compact('project', 'task'));
+        // Note history, newest first: each version compared with the one before it.
+        // One extra version is loaded so the oldest one shown still has something to compare with.
+        $shown = 10;
+        $revisions = $task->noteRevisions()->reorder()->latest('id')->with('user')->limit($shown + 1)->get();
+        $noteHistory = $revisions->take($shown)->map(fn (TaskNoteRevision $revision, int $i) => [
+            'revision' => $revision,
+            'changes' => LineDiff::changes($revisions[$i + 1]->body ?? null, $revision->body),
+        ]);
+        $noteHistoryTotal = $revisions->count() > $shown ? $task->noteRevisions()->count() : $revisions->count();
+
+        return view('tasks.show', compact('project', 'task', 'noteHistory', 'noteHistoryTotal'));
+    }
+
+    /** Save the task's shared note (the "Catatan" card next to the comments). */
+    public function updateNotes(Request $request, Project $project, Task $task): RedirectResponse
+    {
+        $data = $request->validate([
+            'notes' => ['nullable', 'string', 'max:20000'],
+        ], [], ['notes' => 'catatan']);
+
+        // Browsers send Windows line endings; store plain "\n" so the history compares lines cleanly.
+        $notes = filled($data['notes'] ?? null) ? rtrim(str_replace("\r\n", "\n", $data['notes'])) : null;
+
+        // Saving without changes adds nothing to the history.
+        if ($notes !== $task->notes) {
+            DB::transaction(function () use ($task, $notes, $request) {
+                $task->forceFill([
+                    'notes' => $notes,
+                    'notes_updated_by' => $request->user()->id,
+                    'notes_updated_at' => now(),
+                ])->save();
+
+                $task->noteRevisions()->create(['user_id' => $request->user()->id, 'body' => $notes]);
+            });
+        }
+
+        return redirect()->to(route('projects.tasks.show', [$project, $task]).'#notes')
+            ->with('success', 'Catatan disimpan.');
     }
 
     public function edit(Project $project, Task $task): View

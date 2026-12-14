@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProjectController;
@@ -18,6 +19,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     Route::get('/', DashboardController::class)->name('dashboard');
+
+    // Every user changes their own password.
+    Route::get('/password', [PasswordController::class, 'edit'])->name('password.edit');
+    Route::put('/password', [PasswordController::class, 'update'])->middleware('throttle:6,1')->name('password.update');
 
     // User & role management (superadmin only).
     Route::middleware('can:manage-users')->prefix('/users')->name('users.')->group(function () {
@@ -59,6 +64,7 @@ Route::middleware('auth')->group(function () {
                 Route::get('/tasks/{task}/edit', [TaskController::class, 'edit'])->name('tasks.edit');
                 Route::put('/tasks/{task}', [TaskController::class, 'update'])->name('tasks.update');
                 Route::patch('/tasks/{task}/move', [TaskController::class, 'move'])->name('tasks.move');
+                Route::put('/tasks/{task}/notes', [TaskController::class, 'updateNotes'])->name('tasks.notes.update');
             });
 
             // After /tasks/create, so "create" is not read as a task number.

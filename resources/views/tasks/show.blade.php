@@ -31,7 +31,9 @@
                 </div>
             </div>
 
-            <div class="card" id="comments">
+            <div class="row g-4">
+            <div class="col-md-6">
+            <div class="card h-100" id="comments">
                 <div class="card-header fw-semibold">
                     <i class="bi bi-chat-dots me-1"></i> Komentar <span class="pill pill-secondary ms-1">{{ $task->comments->count() }}</span>
                 </div>
@@ -67,6 +69,77 @@
                         </div>
                     </form>
                 </div>
+            </div>
+            </div>
+
+            {{-- One shared note per task: progress, blockers, links. Editable by whoever may edit the task. --}}
+            <div class="col-md-6">
+            <div class="card h-100" id="notes">
+                <div class="card-header fw-semibold d-flex align-items-center gap-2">
+                    <span><i class="bi bi-journal-text me-1"></i> Catatan</span>
+                    @if($task->notes_updated_at)
+                        <span class="ms-auto small text-muted fw-normal text-truncate"
+                              title="{{ $task->notes_updated_at->translatedFormat('d M Y H:i') }}">
+                            Diubah {{ $task->notesEditor->name }} · {{ $task->notes_updated_at->diffForHumans() }}
+                        </span>
+                    @endif
+                </div>
+                <div class="card-body p-4">
+                    @can('work', $project)
+                        <form method="POST" action="{{ route('projects.tasks.notes.update', [$project, $task]) }}">
+                            @csrf @method('PUT')
+                            <textarea name="notes" rows="8" maxlength="20000" aria-label="Catatan"
+                                      class="form-control @error('notes') is-invalid @enderror"
+                                      placeholder="Catatan untuk task ini: progres, kendala, link penting, ...">{{ old('notes', $task->notes) }}</textarea>
+                            @error('notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <div class="d-flex align-items-center gap-2 mt-2">
+                                <button class="btn btn-primary btn-sm"><i class="bi bi-check2 me-1"></i> Simpan catatan</button>
+                                <span class="small text-muted">Bisa dilihat semua anggota project.</span>
+                            </div>
+                        </form>
+                    @elseif($task->notes)
+                        <div class="description-body small">{{ $task->notes }}</div>
+                    @else
+                        <p class="text-muted small mb-0">Belum ada catatan.</p>
+                    @endcan
+
+                    {{-- Who changed the note, and which lines: + added, - removed (compared with the version before). --}}
+                    @if($noteHistory->isNotEmpty())
+                        <div class="note-history mt-4">
+                            <h3 class="h6 fw-semibold text-muted text-uppercase small mb-3">
+                                Riwayat perubahan <span class="pill pill-secondary ms-1">{{ $noteHistoryTotal }}</span>
+                            </h3>
+                            @foreach($noteHistory as ['revision' => $revision, 'changes' => $changes])
+                                <div class="note-revision">
+                                    <div class="d-flex align-items-center gap-2 mb-1">
+                                        @include('partials.avatar', ['user' => $revision->user])
+                                        <span class="fw-semibold small">{{ $revision->user->name }}</span>
+                                        <span class="small text-muted" title="{{ $revision->created_at->translatedFormat('d M Y H:i') }}">{{ $revision->created_at->diffForHumans() }}</span>
+                                    </div>
+                                    @if($revision->body === null)
+                                        <div class="small text-muted fst-italic">Mengosongkan catatan.</div>
+                                    @endif
+                                    @if($changes)
+                                        <div class="note-diff">
+                                            @foreach($changes as $change)
+                                                <div class="note-diff-line {{ $change['type'] === '+' ? 'added' : 'removed' }}">
+                                                    <span class="note-diff-sign" aria-label="{{ $change['type'] === '+' ? 'ditambah' : 'dihapus' }}">{{ $change['type'] }}</span>{{ $change['line'] === '' ? ' ' : $change['line'] }}
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @elseif($revision->body !== null)
+                                        <div class="small text-muted fst-italic">Hanya mengubah spasi atau baris kosong.</div>
+                                    @endif
+                                </div>
+                            @endforeach
+                            @if($noteHistoryTotal > $noteHistory->count())
+                                <p class="small text-muted mb-0">{{ $noteHistory->count() }} perubahan terakhir ditampilkan.</p>
+                            @endif
+                        </div>
+                    @endif
+                </div>
+            </div>
+            </div>
             </div>
         </div>
 

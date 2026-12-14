@@ -11,7 +11,7 @@
 --   GANTI password ini setelah login pertama.
 -- =====================================================================
 
-DROP TABLE IF EXISTS comments, task_user, tasks, project_user, projects, sessions, password_reset_tokens,
+DROP TABLE IF EXISTS comments, task_note_revisions, task_user, tasks, project_user, projects, sessions, password_reset_tokens,
     cache, cache_locks, jobs, job_batches, failed_jobs, users, migrations CASCADE;
 
 -- ---------------------------------------------------------------------
@@ -135,7 +135,10 @@ CREATE TABLE tasks (
     number      INTEGER NOT NULL,
     title       VARCHAR(255) NOT NULL,
     description TEXT NULL,
-    type        VARCHAR(20) NOT NULL DEFAULT 'task',    -- task | bug | story
+    notes       TEXT NULL,                              -- catatan bersama task (di samping komentar)
+    notes_updated_by BIGINT NULL REFERENCES users (id) ON DELETE SET NULL,  -- terakhir mengubah catatan
+    notes_updated_at TIMESTAMP(0) WITHOUT TIME ZONE NULL,
+    type       VARCHAR(20) NOT NULL DEFAULT 'task',    -- task | bug | story
     priority    VARCHAR(20) NOT NULL DEFAULT 'medium',  -- lowest | low | medium | high | highest
     status      VARCHAR(20) NOT NULL DEFAULT 'todo',    -- todo | in_progress | in_review | done | take_out (dibatalkan)
     reporter_id BIGINT NULL CONSTRAINT tasks_reporter_id_foreign REFERENCES users (id) ON DELETE SET NULL,  -- NULL = user dihapus
@@ -157,6 +160,16 @@ CREATE TABLE task_user (
     CONSTRAINT task_user_task_id_user_id_unique UNIQUE (task_id, user_id)
 );
 CREATE INDEX task_user_user_id_index ON task_user (user_id);
+
+-- Riwayat catatan task: setiap kali disimpan, siapa yang menyimpan dan isi lengkap setelah diubah.
+CREATE TABLE task_note_revisions (
+    id         BIGSERIAL PRIMARY KEY,
+    task_id    BIGINT NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+    user_id    BIGINT NULL REFERENCES users (id) ON DELETE SET NULL,  -- NULL = user dihapus
+    body       TEXT NULL,                                             -- NULL = catatan dikosongkan
+    created_at TIMESTAMP(0) WITHOUT TIME ZONE NULL
+);
+CREATE INDEX task_note_revisions_task_id_id_index ON task_note_revisions (task_id, id);
 
 CREATE TABLE comments (
     id         BIGSERIAL PRIMARY KEY,
@@ -180,7 +193,9 @@ INSERT INTO migrations (id, migration, batch) VALUES
     (6, '2026_12_08_000001_add_username_to_users_table', 1),
     (7, '2026_12_08_000002_add_role_to_users_table', 1),
     (8, '2026_12_08_000003_keep_history_when_user_deleted', 1),
-    (9, '2026_12_11_000001_create_task_user_table', 1);
+    (9, '2026_12_11_000001_create_task_user_table', 1),
+    (10, '2026_12_14_000001_add_notes_to_tasks_table', 1),
+    (11, '2026_12_14_000002_create_task_note_revisions_table', 1);
 
 -- Satu akun superadmin. Password awal: "password" (hash bcrypt) - ganti setelah login pertama.
 -- Tidak ada pendaftaran mandiri: user lain dibuat superadmin di menu Kelola user -> Tambah user.

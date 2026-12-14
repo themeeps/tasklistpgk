@@ -426,6 +426,25 @@ body {
 
 .comment-bubble { background: #f7f8fb; border: 1px solid var(--tl-border); border-radius: 10px; padding: 0.6rem 0.85rem; }
 
+/* Task note history: who changed the note and which lines (tasks/show.blade.php) */
+.note-history { border-top: 1px solid var(--tl-border); padding-top: 1.25rem; }
+.note-revision + .note-revision { margin-top: 1rem; }
+.note-diff {
+    margin-left: 36px;
+    border: 1px solid var(--tl-border);
+    border-radius: 8px;
+    overflow: hidden;
+    font-size: 0.8rem;
+}
+.note-diff-line {
+    padding: 0.15rem 0.6rem 0.15rem 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.note-diff-line.added   { background: #ecfdf3; color: #065f46; }
+.note-diff-line.removed { background: #fef2f2; color: #991b1b; text-decoration: line-through; text-decoration-color: rgba(153, 27, 27, 0.4); }
+.note-diff-sign { display: inline-block; width: 1.6rem; text-align: center; font-weight: 600; user-select: none; text-decoration: none; }
+
 .empty-state { text-align: center; padding: 3rem 1rem; color: var(--tl-muted); }
 .empty-state .icon {
     width: 64px;

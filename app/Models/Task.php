@@ -28,6 +28,7 @@ class Task extends Model
             'priority' => TaskPriority::class,
             'status' => TaskStatus::class,
             'due_date' => 'date',
+            'notes_updated_at' => 'datetime',
         ];
     }
 
@@ -51,6 +52,18 @@ class Task extends Model
     public function isAssignedTo(User $user): bool
     {
         return $this->assignees->contains($user);
+    }
+
+    /** Who last changed the task's note (notes / notes_updated_at). */
+    public function notesEditor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'notes_updated_by')->withDefault(['name' => 'User dihapus']);
+    }
+
+    /** Every saved version of the note, oldest first. */
+    public function noteRevisions(): HasMany
+    {
+        return $this->hasMany(TaskNoteRevision::class)->orderBy('id');
     }
 
     public function reporter(): BelongsTo

@@ -73,6 +73,7 @@ Buat database kosong `db_itms` di PostgreSQL (misalnya lewat DBeaver), lalu isi 
   php artisan migrate --seed
   ```
 - **Lewat file SQL:** jalankan [database/db_itms.sql](../database/db_itms.sql) di DBeaver saat tersambung ke database `db_itms`, dengan *Execute SQL Script* (`Alt+X`). File ini menghapus lalu membuat ulang semua tabel, dan hanya mengisi satu akun superadmin (tanpa data contoh). **Jangan jalankan ke database yang sudah berisi data**, karena semua isinya akan hilang.
+- **Lewat pgAdmin (Restore):** klik kanan database `db_itms` yang masih kosong → **Restore...** → pilih [database/db_itms.backup](../database/db_itms.backup). Isinya sama dengan `db_itms.sql`, tapi dalam format Custom pg_dump. File ini dibuat dengan PostgreSQL 18, jadi pgAdmin yang memakai PostgreSQL versi lebih lama tidak bisa membukanya; untuk versi lama, pakai `db_itms.sql`.
 
 Build CSS/JS, lalu nyalakan server:
 
@@ -108,7 +109,7 @@ Tidak ada pendaftaran mandiri: akun pengguna lain dibuat Ali lewat menu **Kelola
 
 Demo User (pemilik) dan Rina adalah anggota project **Website Toko Online**. Administrator dan Budi bukan anggota, tapi tetap bisa membuka dan mengelola project itu.
 
-> Ganti password awal ini sebelum aplikasi dipakai sungguhan.
+> Ganti password awal ini sebelum aplikasi dipakai sungguhan, lewat menu user di kiri bawah → **Ubah password**.
 
 ### Superadmin pertama
 
@@ -129,6 +130,7 @@ Setelah itu, user lain dibuat dan role-nya diatur dari halaman **Kelola user** d
 ## 3. Fitur
 
 - **Akun**: masuk dan keluar. Login memakai satu isian yang menerima email atau username. Tidak ada pendaftaran mandiri; akun dibuat oleh superadmin.
+- **Ubah password**: setiap user (semua role) bisa mengganti password-nya sendiri lewat menu user di kiri bawah sidebar (ikon ⋮) → **Ubah password**. Wajib memasukkan password saat ini; password baru minimal 8 karakter, diulang dua kali, dan harus berbeda dari yang lama. Setelah diganti, "Ingat saya" di browser lain tidak berlaku lagi. User yang lupa password-nya meminta superadmin menggantinya lewat **Kelola user → Edit**.
 - **Role**: setiap user punya satu role (Superadmin, Manager, Supervisor, atau Staff) yang menentukan hak aksesnya. Lihat [bagian 4](#4-hak-akses).
 - **Kelola user** (khusus superadmin): tambah user baru (nama, username, email, role, password), edit user (termasuk ganti password; kosongkan jika tidak diganti), hapus user, daftar semua user dengan pencarian dan filter role, ringkasan jumlah user per role, dan pengubahan role langsung dari tabel.
 - **Project**
@@ -141,11 +143,14 @@ Setelah itu, user lain dibuat dan role-nya diatur dari halaman **Kelola user** d
   - Kartu bisa digeser ke kolom lain atau diurutkan ulang. Perubahan langsung tersimpan.
   - Garis warna di tepi kiri kartu menunjukkan prioritas. Tenggat yang sudah lewat ditandai merah.
 - **Backlog**: tabel semua task. Tersedia pencarian (judul, deskripsi, atau nomor seperti `WTO-12`), filter status/tipe/prioritas/assignee (task ikut tampil jika orang itu salah satu assignee-nya), dan pembagian halaman per 25 task.
+  - Filter dibuka lewat tombol **Filter** yang memunculkan popup, sama seperti halaman Semua project. Filter yang aktif tampil sebagai chip di samping tombol; klik chip untuk menghapus filter itu saja, atau **Reset semua**. Board memakai popup yang sama, tanpa filter status (status sudah terlihat dari kolom).
 - **Task**
   - Tipe: Task, Bug, atau Story.
   - Prioritas: Lowest, Low, Medium, High, atau Highest.
   - Assignee bisa **lebih dari satu**. Di form task, centang anggota project yang mengerjakannya (kosongkan semua jika belum di-assign). Di board tampil sebagai avatar bertumpuk (maksimal 3, sisanya `+N`).
   - Juga punya reporter, tenggat, deskripsi, dan komentar.
+  - **Catatan**: satu catatan bersama per task, tampil di samping komentar di halaman detail task. Komentar untuk diskusi, catatan untuk info yang terus diperbarui (progres, kendala, link penting). Bisa diubah oleh siapa saja yang boleh mengedit task; nama dan waktu perubahan terakhir ditampilkan.
+  - **Riwayat catatan**: setiap kali catatan disimpan (dan isinya berubah), tercatat siapa yang mengubah, kapan, dan baris mana yang ditambah (hijau, `+`) atau dihapus (merah dicoret, `-`) dibanding versi sebelumnya. Baris yang diedit tampil sebagai satu baris dihapus lalu satu baris ditambah. Halaman task menampilkan 10 perubahan terakhir.
 - **Dashboard**:
   - statistik: task terbuka, lewat tenggat, selesai minggu ini, dan jumlah project;
   - daftar task yang ditugaskan ke saya (tidak tampil untuk Manager);
@@ -162,6 +167,7 @@ Hak akses ditentukan oleh dua hal: **role** user dan **keanggotaan** di project.
 | Tambah user, kelola user, dan ubah role | ✅ | ❌ | ❌ | ❌ |
 | Melihat board, backlog, dan task | semua project | semua project | semua project | project yang diikuti |
 | Menulis komentar | semua project | semua project | semua project | project yang diikuti |
+| Mengubah catatan task | semua project | semua project | semua project | project yang diikuti |
 | Membuat project | ✅ | ✅ | ✅ | ✅ |
 | Membuat dan mengubah task | semua project | semua project | semua project | project yang diikuti |
 | Memindah task / mengubah status (drag & drop) | semua task | hanya task yang ia buat atau yang ia termasuk assignee-nya | semua task | hanya task yang ia buat atau yang ia termasuk assignee-nya |
@@ -219,6 +225,7 @@ app/
     Controllers/
       Admin/UserController.php  halaman Kelola user: tambah, edit, hapus, ubah role (superadmin)
       Auth/AuthController.php   login (email/username), logout
+      Auth/PasswordController.php  ubah password sendiri (semua user)
       DashboardController.php    halaman dashboard + statistik
       ProjectController.php      CRUD project + kelola anggota
       TaskController.php         board, backlog, CRUD task, drag & drop (move)
@@ -226,7 +233,8 @@ app/
     Requests/TaskRequest.php     validasi form task
     Requests/StoreUserRequest.php  validasi form tambah user
     Requests/UpdateUserRequest.php validasi form edit user
-  Models/                User, Project, Task, Comment
+  Models/                User, Project, Task, TaskNoteRevision (riwayat catatan), Comment
+  Support/LineDiff.php   membandingkan dua versi catatan baris per baris (riwayat catatan)
   Policies/              ProjectPolicy, TaskPolicy, CommentPolicy
   Providers/AppServiceProvider.php   superadmin (Gate::before), gate manage-users,
                                      paginasi Bootstrap, data project untuk sidebar
@@ -236,6 +244,8 @@ database/
                          riwayat task/komentar tetap ada saat user dihapus, task_user (multi-assignee)
   seeders/DatabaseSeeder.php   data contoh
   db_itms.sql            struktur tabel + akun superadmin dalam format PostgreSQL
+  db_itms.backup         isi yang sama dengan db_itms.sql, format Custom untuk Restore di pgAdmin
+  backup-db.ps1          membuat ulang db_itms.backup dari db_itms.sql
 
 resources/
   css/app.css            tema (warna, sidebar, board, kartu, halaman login)
@@ -248,7 +258,7 @@ resources/
     admin/users/index.blade.php   halaman Kelola user
     admin/users/create.blade.php  form tambah user
     admin/users/edit.blade.php    form edit user + hapus user
-    auth/                     login
+    auth/                     login, ubah password
     dashboard.blade.php
     projects/                 index, create, edit (pengaturan), board
     tasks/                    index (backlog), create, edit, show, _form
@@ -304,6 +314,8 @@ users ──< project_user >── projects ──< tasks ──< comments
 | `project_id` | → projects |
 | `number` | Nomor task di project itu (unik per project) |
 | `title`, `description` | Judul dan deskripsi |
+| `notes` | Catatan bersama task, opsional |
+| `notes_updated_by`, `notes_updated_at` | Siapa (→ users, kosong jika user dihapus) dan kapan catatan terakhir diubah |
 | `type` | `task` / `bug` / `story` |
 | `priority` | `lowest` / `low` / `medium` / `high` / `highest` |
 | `status` | `todo` / `in_progress` / `in_review` / `done` / `take_out` (dibatalkan) |
@@ -312,6 +324,8 @@ users ──< project_user >── projects ──< tasks ──< comments
 | `position` | Urutan kartu di dalam kolom board |
 
 **task_user** (assignee task): `task_id`, `user_id` (pasangan unik). Satu task bisa punya banyak baris; tanpa baris berarti belum di-assign. Ikut terhapus jika task atau user-nya dihapus.
+
+**task_note_revisions** (riwayat catatan): `task_id`, `user_id` (yang menyimpan; kosong jika user-nya dihapus), `body` (isi lengkap catatan setelah disimpan; kosong jika catatan dikosongkan), `created_at`. Perbedaan antarversi dihitung saat halaman dibuka oleh [app/Support/LineDiff.php](../app/Support/LineDiff.php), tidak disimpan.
 
 **comments**: `task_id`, `user_id` (kosong jika user-nya dihapus), `body`.
 
@@ -326,7 +340,11 @@ php artisan make:migration add_xxx_to_tasks_table
 php artisan migrate
 ```
 
-Setelah itu perbarui juga `database/db_itms.sql`, karena file itu tidak ikut berubah otomatis.
+Setelah itu perbarui juga `database/db_itms.sql`, karena file itu tidak ikut berubah otomatis. Lalu buat ulang `database/db_itms.backup` dari file SQL tersebut (password PostgreSQL akan ditanyakan):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File database\backup-db.ps1
+```
 
 ## 7. Daftar rute
 
@@ -336,6 +354,7 @@ Semua rute selain login wajib login. Rute di dalam `/projects/{project}` hanya u
 |---|---|---|
 | GET/POST | `/login` | Form dan proses login |
 | POST | `/logout` | Keluar |
+| GET/PUT | `/password` | Form dan simpan ubah password sendiri (dibatasi 6 kali per menit) |
 | GET | `/` | Dashboard |
 | GET | `/users` | Kelola user (superadmin) |
 | GET | `/users/create` | Form tambah user (superadmin) |
@@ -355,6 +374,7 @@ Semua rute selain login wajib login. Rute di dalam `/projects/{project}` hanya u
 | GET | `/projects/{key}/tasks/{nomor}` | Detail task |
 | GET/PUT/DELETE | `/projects/{key}/tasks/{nomor}/edit`, `/projects/{key}/tasks/{nomor}` | Edit, simpan, hapus task |
 | PATCH | `/projects/{key}/tasks/{nomor}/move` | Dipanggil oleh drag & drop board (JSON) |
+| PUT | `/projects/{key}/tasks/{nomor}/notes` | Simpan catatan task |
 | POST/DELETE | `/projects/{key}/tasks/{nomor}/comments[/{id}]` | Tambah/hapus komentar |
 
 URL memakai **kode project** dan **nomor task**, misalnya `/projects/WTO/tasks/4` untuk task `WTO-4`. Task selalu dicari di dalam project yang ada di URL (*scoped binding*), jadi `/projects/AAA/tasks/1` tidak akan pernah membuka task milik project lain.
@@ -384,8 +404,8 @@ Pencarian memakai `whereLike`, sehingga huruf besar dan kecil tidak dibedakan, t
 
 ## 9. Testing
 
-Ada 37 test fitur di dua file (ditambah 1 contoh unit test bawaan Laravel):
-- [tests/Feature/TasklistTest.php](../tests/Feature/TasklistTest.php): login, tidak ada halaman daftar, username, nomor task, akses anggota, multi-assignee, drag & drop, komentar, anggota, pencarian, dan dashboard.
+Ada 41 test fitur di dua file, ditambah unit test [tests/Unit/LineDiffTest.php](../tests/Unit/LineDiffTest.php) untuk perbandingan baris riwayat catatan (dan 1 contoh unit test bawaan Laravel):
+- [tests/Feature/TasklistTest.php](../tests/Feature/TasklistTest.php): login, tidak ada halaman daftar, username, ubah password, nomor task, akses anggota, multi-assignee, drag & drop, komentar, catatan dan riwayatnya, anggota, pencarian, dan dashboard.
 - [tests/Feature/RolesTest.php](../tests/Feature/RolesTest.php): hak akses setiap role, halaman Kelola user, tambah, edit, dan hapus user (hanya superadmin, dengan validasi; riwayat task/komentar tetap ada), dan perintah `user:create` serta `user:role`.
 
 ```powershell
@@ -430,7 +450,7 @@ Hal-hal berikut belum dibuat dan bisa menjadi pengembangan berikutnya:
 
 - Lupa password / reset password (tabel `password_reset_tokens` sudah ada, fiturnya belum).
 - Verifikasi email.
-- Edit profil (nama, username, password) dan hapus akun.
+- Edit profil sendiri (nama, username, email) dan hapus akun. Ubah password sendiri sudah ada.
 - Lampiran file di task.
 - Riwayat perubahan task (siapa mengubah apa).
 - Notifikasi (misalnya saat di-assign atau dikomentari).

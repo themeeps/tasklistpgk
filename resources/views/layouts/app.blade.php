@@ -43,7 +43,7 @@
                         <span class="text-truncate">{{ $navProject->name }}</span>
                     </a>
                 @empty
-                    <span class="sidebar-link small" style="color:#7c84a3">Tidak ada. Anda sudah ikut semua project.</span>
+                    <span class="sidebar-link small" style="color:#7c84a3">Tidak ada.</span>
                 @endforelse
             </nav>
         @endif
@@ -77,6 +77,10 @@
                 <i class="bi bi-three-dots-vertical"></i>
             </button>
             <ul class="dropdown-menu shadow">
+                <li>
+                    <a href="{{ route('password.edit') }}" class="dropdown-item"><i class="bi bi-key me-1"></i> Ubah password</a>
+                </li>
+                <li><hr class="dropdown-divider"></li>
                 <li>
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
