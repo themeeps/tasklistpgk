@@ -12,6 +12,7 @@ enum TaskType: string
     public function label(): string
     {
         return match ($this) {
+            self::Story => 'Submission',
             self::UserRequest => 'Request User',
             default => ucfirst($this->value),
         };

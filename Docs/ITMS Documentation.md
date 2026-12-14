@@ -145,7 +145,7 @@ Setelah itu, user lain dibuat dan role-nya diatur dari halaman **Kelola user** d
 - **Backlog**: tabel semua task. Tersedia pencarian (judul, deskripsi, atau nomor seperti `WTO-12`), filter status/tipe/prioritas/assignee (task ikut tampil jika orang itu salah satu assignee-nya), dan pembagian halaman per 25 task.
   - Filter dibuka lewat tombol **Filter** yang memunculkan popup, sama seperti halaman Semua project. Filter yang aktif tampil sebagai chip di samping tombol; klik chip untuk menghapus filter itu saja, atau **Reset semua**. Board memakai popup yang sama, tanpa filter status (status sudah terlihat dari kolom).
 - **Task**
-  - Tipe: Task, Bug, Story, atau Request User.
+  - Tipe: Task, Bug, Submission, atau Request User.
   - Prioritas: Lowest, Low, Medium, High, atau Highest.
   - Assignee bisa **lebih dari satu**. Di form task, centang anggota project yang mengerjakannya (kosongkan semua jika belum di-assign). Di board tampil sebagai avatar bertumpuk (maksimal 3, sisanya `+N`).
   - Juga punya reporter, tenggat, deskripsi, dan komentar.
@@ -317,7 +317,7 @@ users ──< project_user >── projects ──< tasks ──< comments
 | `title`, `description` | Judul dan deskripsi |
 | `notes` | Catatan bersama task, opsional |
 | `notes_updated_by`, `notes_updated_at` | Siapa (→ users, kosong jika user dihapus) dan kapan catatan terakhir diubah |
-| `type` | `task` / `bug` / `story` / `user_request` |
+| `type` | `task` / `bug` / `story` (tampil sebagai Submission) / `user_request` |
 | `priority` | `lowest` / `low` / `medium` / `high` / `highest` |
 | `status` | `todo` / `in_progress` / `in_review` / `done` / `take_out` (dibatalkan) |
 | `reporter_id` | → users, pembuat task (kosong jika user-nya dihapus) |
