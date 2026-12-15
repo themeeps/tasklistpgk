@@ -30,6 +30,9 @@
                 <a href="{{ route('users.index') }}" class="sidebar-link @if(request()->routeIs('users.*')) active @endif">
                     <i class="bi bi-people"></i> Kelola user
                 </a>
+                <a href="{{ route('category-codes.index') }}" class="sidebar-link @if(request()->routeIs('category-codes.*')) active @endif">
+                    <i class="bi bi-tags"></i> Kode kategori
+                </a>
             @endcan
         </nav>
 

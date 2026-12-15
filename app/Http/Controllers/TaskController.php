@@ -35,6 +35,7 @@ class TaskController extends Controller
             ->withCount('comments')
             ->filter($filters)
             ->orderBy('position')
+            ->orderByDesc('number')
             ->get()
             ->groupBy(fn (Task $task) => $task->status->value);
 
@@ -51,8 +52,6 @@ class TaskController extends Controller
         $tasks = $project->tasks()
             ->with(['assignees', 'project'])
             ->filter($filters)
-            // Open tasks first, then Done, then Take Out (cancelled).
-            ->orderByRaw("case status when 'done' then 1 when 'take_out' then 2 else 0 end")
             ->orderByDesc('number')
             ->paginate(25)
             ->withQueryString();
@@ -151,9 +150,9 @@ class TaskController extends Controller
                 ->withErrors(['status' => 'Hanya assignee, pembuat task, atau supervisor yang bisa mengubah status.']);
         }
 
-        // Moving to another status via the form puts the task at the bottom of that column.
+        // Moving to another status via the form puts the task at the top of that column.
         if ($data['status'] !== $task->status->value) {
-            $data['position'] = (int) $project->tasks()->where('status', $data['status'])->max('position') + 1;
+            $data['position'] = (int) $project->tasks()->where('status', $data['status'])->min('position') - 1;
         }
 
         DB::transaction(function () use ($task, $data, $assigneeIds) {

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\CategoryCode;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -44,9 +45,15 @@ class DatabaseSeeder extends Seeder
             'password' => 'password',
         ]);
 
+        CategoryCode::insert([
+            ['code' => 'NET', 'full_code' => 'Networking'],
+            ['code' => 'DEV', 'full_code' => 'Developing'],
+        ]);
+
         $project = Project::create([
             'name' => 'Website Toko Online',
-            'key' => 'WTO',
+            'key' => 'DEV1',
+            'category_code_id' => CategoryCode::where('code', 'DEV')->value('id'),
             'description' => 'Pembuatan website toko online beserta panel admin.',
             'owner_id' => $demo->id,
         ]);

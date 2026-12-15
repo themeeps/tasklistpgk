@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\CategoryCodeController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\PasswordController;
@@ -18,7 +19,8 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-    Route::get('/', DashboardController::class)->name('dashboard');
+    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/tasks', [DashboardController::class, 'tasks'])->name('dashboard.tasks');
 
     // Every user changes their own password.
     Route::get('/password', [PasswordController::class, 'edit'])->name('password.edit');
@@ -33,6 +35,14 @@ Route::middleware('auth')->group(function () {
         Route::put('/{user}', [UserController::class, 'update'])->name('update');
         Route::delete('/{user}', [UserController::class, 'destroy'])->name('destroy');
         Route::patch('/{user}/role', [UserController::class, 'updateRole'])->name('role');
+    });
+
+    // Category codes for new projects (superadmin only).
+    Route::middleware('can:manage-users')->prefix('/category-codes')->name('category-codes.')->group(function () {
+        Route::get('/', [CategoryCodeController::class, 'index'])->name('index');
+        Route::post('/', [CategoryCodeController::class, 'store'])->name('store');
+        Route::put('/{categoryCode}', [CategoryCodeController::class, 'update'])->name('update');
+        Route::delete('/{categoryCode}', [CategoryCodeController::class, 'destroy'])->name('destroy');
     });
 
     Route::get('/projects', [ProjectController::class, 'index'])->name('projects.index');

@@ -40,6 +40,16 @@ enum TaskStatus: string
         return in_array($this, self::closed(), true);
     }
 
+    /** CSS class for the task code: a check for Done, struck through for Take Out (resources/css/app.css). */
+    public function keyClass(): string
+    {
+        return match ($this) {
+            self::Done => 'done',
+            self::TakeOut => 'take-out',
+            default => '',
+        };
+    }
+
     /** @return list<self> */
     public static function closed(): array
     {

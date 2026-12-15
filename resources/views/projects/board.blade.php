@@ -39,7 +39,7 @@
                             @endif
                             <div class="d-flex align-items-center gap-2">
                                 @include('partials.type-icon', ['type' => $task->type])
-                                <span class="task-key {{ $task->status->isClosed() ? 'done' : '' }}">{{ $task->key_label }}</span>
+                                <span class="task-key {{ $task->status->keyClass() }}">{{ $task->key_label }}</span>
                                 <span class="ms-auto d-flex align-items-center gap-2">
                                     @include('partials.priority-icon', ['priority' => $task->priority])
                                     @include('partials.assignees', ['users' => $task->assignees, 'max' => 3])

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\TaskStatus;
+use App\Models\CategoryCode;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -47,7 +48,7 @@ class ProjectController extends Controller
                 'tasks as done_tasks_count' => fn ($q) => $q->where('status', TaskStatus::Done),
                 'tasks as take_out_tasks_count' => fn ($q) => $q->where('status', TaskStatus::TakeOut),
             ])
-            ->orderBy('name')
+            ->orderByDesc('projects.id')
             ->get();
 
         // Owners to choose from: the owners of every project this user can see.
@@ -60,32 +61,39 @@ class ProjectController extends Controller
     {
         Gate::authorize('create', Project::class);
 
-        return view('projects.create');
+        $categories = CategoryCode::orderBy('code')->get();
+
+        return view('projects.create', compact('categories'));
     }
 
     public function store(Request $request): RedirectResponse
     {
         Gate::authorize('create', Project::class);
 
-        $request->merge(['key' => strtoupper((string) $request->input('key'))]);
-
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'key' => ['required', 'regex:/^[A-Z][A-Z0-9]{1,9}$/', 'unique:projects,key'],
+            'category_code_id' => ['required', 'integer', 'exists:category_code,id'],
             'description' => ['nullable', 'string', 'max:2000'],
         ], [
-            'key.regex' => 'Kode project harus 2–10 karakter: huruf kapital/angka, diawali huruf (contoh: TL).',
+            'category_code_id.required' => 'Pilih kode kategori project.',
+            'category_code_id.exists' => 'Kode kategori tidak ditemukan.',
         ]);
 
         $project = DB::transaction(function () use ($request, $data) {
-            $project = Project::create($data + ['owner_id' => $request->user()->id]);
+            // Lock the category so two projects made at once do not get the same number.
+            $category = CategoryCode::lockForUpdate()->findOrFail($data['category_code_id']);
+
+            $project = Project::create($data + [
+                'key' => $category->nextProjectKey(),
+                'owner_id' => $request->user()->id,
+            ]);
             $project->members()->attach($request->user()->id);
 
             return $project;
         });
 
         return redirect()->route('projects.board', $project)
-            ->with('success', "Project {$project->name} berhasil dibuat.");
+            ->with('success', "Project {$project->name} ({$project->key}) berhasil dibuat.");
     }
 
     /** Opening a project goes straight to its board, like Jira. */
@@ -99,7 +107,8 @@ class ProjectController extends Controller
     {
         Gate::authorize('manageMembers', $project);
 
-        $project->load('members');
+        // Newest member first.
+        $project->load(['members' => fn ($q) => $q->reorder()->orderByDesc('project_user.id')]);
 
         // People who can still be added, for the suggestions under "Tambah anggota".
         $candidates = User::whereNotIn('id', $project->members->modelKeys())
@@ -115,7 +124,9 @@ class ProjectController extends Controller
                 'color' => $user->avatarColor(),
             ]);
 
-        return view('projects.edit', compact('project', 'candidates'));
+        $categories = CategoryCode::orderBy('code')->get();
+
+        return view('projects.edit', compact('project', 'candidates', 'categories'));
     }
 
     public function update(Request $request, Project $project): RedirectResponse
@@ -124,12 +135,33 @@ class ProjectController extends Controller
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
+            // Empty keeps the current code (projects made before category codes may have none); a category is never removed.
+            'category_code_id' => ['nullable', 'integer', 'exists:category_code,id'],
             'description' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'category_code_id.exists' => 'Kode kategori tidak ditemukan.',
         ]);
 
-        $project->update($data);
+        $oldKey = $project->key;
 
-        return redirect()->route('projects.edit', $project)->with('success', 'Pengaturan project disimpan.');
+        DB::transaction(function () use ($project, $data) {
+            $categoryId = isset($data['category_code_id']) ? (int) $data['category_code_id'] : null;
+
+            // A different category gives the project a new key (NET3), and so new task numbers (NET3-1, ...).
+            if ($categoryId && $categoryId !== $project->category_code_id) {
+                $category = CategoryCode::lockForUpdate()->findOrFail($categoryId);
+                $project->key = $category->nextProjectKey();
+                $project->category_code_id = $category->id;
+            }
+
+            $project->fill(['name' => $data['name'], 'description' => $data['description'] ?? null])->save();
+        });
+
+        $message = $project->key === $oldKey
+            ? 'Pengaturan project disimpan.'
+            : "Pengaturan project disimpan. Kode project berubah dari {$oldKey} menjadi {$project->key}.";
+
+        return redirect()->route('projects.edit', $project)->with('success', $message);
     }
 
     public function destroy(Project $project): RedirectResponse

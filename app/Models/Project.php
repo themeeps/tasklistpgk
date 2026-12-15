@@ -14,7 +14,7 @@ class Project extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['name', 'key', 'description', 'owner_id'];
+    protected $fillable = ['name', 'key', 'category_code_id', 'description', 'owner_id'];
 
     /** URLs use the project key: /projects/TL/board */
     public function getRouteKeyName(): string
@@ -28,6 +28,11 @@ class Project extends Model
         $palette = ['#4f46e5', '#0891b2', '#059669', '#d97706', '#dc2626', '#7c3aed', '#db2777', '#0d9488'];
 
         return $palette[$this->id % count($palette)];
+    }
+
+    public function categoryCode(): BelongsTo
+    {
+        return $this->belongsTo(CategoryCode::class);
     }
 
     public function owner(): BelongsTo
@@ -69,7 +74,8 @@ class Project extends Model
             $project->increment('task_counter');
 
             $status = $attributes['status'] ?? 'todo';
-            $position = (int) $project->tasks()->where('status', $status)->max('position') + 1;
+            // New tasks go to the top of their board column.
+            $position = (int) $project->tasks()->where('status', $status)->min('position') - 1;
 
             $task = $project->tasks()->create($attributes + [
                 'number' => $project->task_counter,

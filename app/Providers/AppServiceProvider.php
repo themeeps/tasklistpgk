@@ -33,12 +33,12 @@ class AppServiceProvider extends ServiceProvider
             $user = auth()->user();
             $projects = match (true) {
                 $user === null => collect(),
-                $user->role === UserRole::Manager => Project::orderBy('name')->get(),
-                default => $user->projects()->orderBy('name')->get(),
+                $user->role === UserRole::Manager => Project::orderByDesc('projects.id')->get(),
+                default => $user->projects()->orderByDesc('projects.id')->get(),
             };
             // Supervisors also get "Project lain": projects they are not a member of.
             $others = $user?->role === UserRole::Supervisor
-                ? Project::whereNotIn('id', $projects->modelKeys())->orderBy('name')->get()
+                ? Project::whereNotIn('id', $projects->modelKeys())->orderByDesc('projects.id')->get()
                 : collect();
 
             $view->with(['sidebarProjects' => $projects, 'sidebarOtherProjects' => $others]);

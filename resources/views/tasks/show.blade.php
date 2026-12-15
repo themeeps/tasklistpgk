@@ -38,6 +38,16 @@
                     <i class="bi bi-chat-dots me-1"></i> Komentar <span class="pill pill-secondary ms-1">{{ $task->comments->count() }}</span>
                 </div>
                 <div class="card-body p-4">
+                    <form method="POST" action="{{ route('projects.tasks.comments.store', [$project, $task]) }}" class="d-flex gap-3 mb-4">
+                        @csrf
+                        @include('partials.avatar', ['user' => auth()->user(), 'size' => 'lg'])
+                        <div class="flex-grow-1">
+                            <textarea name="body" rows="3" required maxlength="5000" class="form-control @error('body') is-invalid @enderror" placeholder="Tulis komentar..." aria-label="Komentar">{{ old('body') }}</textarea>
+                            @error('body')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <button class="btn btn-primary btn-sm mt-2"><i class="bi bi-send me-1"></i> Kirim</button>
+                        </div>
+                    </form>
+
                     @forelse($task->comments as $comment)
                         <div class="d-flex gap-3 mb-3">
                             @include('partials.avatar', ['user' => $comment->user, 'size' => 'lg'])
@@ -56,18 +66,8 @@
                             </div>
                         </div>
                     @empty
-                        <p class="text-muted small">Belum ada komentar. Mulai diskusi di bawah.</p>
+                        <p class="text-muted small">Belum ada komentar. Mulai diskusi di atas.</p>
                     @endforelse
-
-                    <form method="POST" action="{{ route('projects.tasks.comments.store', [$project, $task]) }}" class="d-flex gap-3 mt-4">
-                        @csrf
-                        @include('partials.avatar', ['user' => auth()->user(), 'size' => 'lg'])
-                        <div class="flex-grow-1">
-                            <textarea name="body" rows="3" required maxlength="5000" class="form-control @error('body') is-invalid @enderror" placeholder="Tulis komentar..." aria-label="Komentar">{{ old('body') }}</textarea>
-                            @error('body')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                            <button class="btn btn-primary btn-sm mt-2"><i class="bi bi-send me-1"></i> Kirim</button>
-                        </div>
-                    </form>
                 </div>
             </div>
             </div>

@@ -17,11 +17,40 @@
                         @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                     <div class="mb-3">
-                        <label for="key" class="form-label">Kode</label>
-                        <input type="text" id="key" name="key" value="{{ old('key') }}" required maxlength="10"
-                               class="form-control text-uppercase fw-semibold @error('key') is-invalid @enderror" placeholder="WT" style="max-width: 10rem">
-                        @error('key')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                        <div class="form-text">Awalan nomor task, misalnya <strong>WT-1</strong>. Tidak bisa diubah setelah dibuat.</div>
+                        <label for="category_code_id" class="form-label">Kode</label>
+                        @if($categories->isEmpty())
+                            <div class="alert alert-warning small mb-0">
+                                Belum ada kode kategori.
+                                @can('manage-users')
+                                    <a href="{{ route('category-codes.index') }}">Tambahkan di Kode kategori</a> dulu.
+                                @else
+                                    Minta superadmin menambahkannya dulu.
+                                @endcan
+                            </div>
+                        @else
+                            <select id="category_code_id" name="category_code_id" required
+                                    class="form-select @error('category_code_id') is-invalid @enderror" style="max-width: 22rem">
+                                <option value="" disabled @selected(! old('category_code_id'))>Pilih kode kategori…</option>
+                                @foreach($categories as $category)
+                                    <option value="{{ $category->id }}" data-next-key="{{ $category->nextProjectKey() }}"
+                                            @selected((int) old('category_code_id') === $category->id)>{{ $category->code }} — {{ $category->full_code }}</option>
+                                @endforeach
+                            </select>
+                            @error('category_code_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <div class="form-text" id="key-preview">Kode project dibuat otomatis dari kode kategori + nomor urut, misalnya <strong>NET1</strong>. Tidak bisa diubah setelah dibuat.</div>
+                            <script>
+                                (() => {
+                                    const select = document.getElementById('category_code_id');
+                                    const preview = document.getElementById('key-preview');
+                                    const show = () => {
+                                        const key = select.selectedOptions[0]?.dataset.nextKey;
+                                        if (key) preview.innerHTML = `Kode project: <strong>${key}</strong>, task-nya jadi <strong>${key}-1</strong>, <strong>${key}-2</strong>, … Tidak bisa diubah setelah dibuat.`;
+                                    };
+                                    select.addEventListener('change', show);
+                                    show();
+                                })();
+                            </script>
+                        @endif
                     </div>
                     <div class="mb-4">
                         <label for="description" class="form-label">Deskripsi <span class="text-muted fw-normal">(opsional)</span></label>
@@ -29,7 +58,7 @@
                         @error('description')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                     <div class="d-flex gap-2">
-                        <button class="btn btn-primary">Buat project</button>
+                        <button class="btn btn-primary" @disabled($categories->isEmpty())>Buat project</button>
                         <a href="{{ route('projects.index') }}" class="btn btn-light">Batal</a>
                     </div>
                 </div>

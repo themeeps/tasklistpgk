@@ -25,10 +25,10 @@ class RolesTest extends TestCase
 
     public function test_every_role_can_create_projects(): void
     {
-        $this->actingAs(User::factory()->manager()->create())->post('/projects', ['name' => 'Baru', 'key' => 'BR'])->assertRedirect('/projects/BR/board');
-        $this->actingAs(User::factory()->create())->post('/projects', ['name' => 'Staff', 'key' => 'ST'])->assertRedirect('/projects/ST/board');
-        $this->actingAs(User::factory()->supervisor()->create())->post('/projects', ['name' => 'Spv', 'key' => 'SP'])->assertRedirect('/projects/SP/board');
-        $this->actingAs(User::factory()->superadmin()->create())->post('/projects', ['name' => 'Lain', 'key' => 'LN'])->assertRedirect('/projects/LN/board');
+        $this->actingAs(User::factory()->manager()->create())->post('/projects', ['name' => 'Baru', 'category_code_id' => $this->categoryId('BR')])->assertRedirect('/projects/BR1/board');
+        $this->actingAs(User::factory()->create())->post('/projects', ['name' => 'Staff', 'category_code_id' => $this->categoryId('ST')])->assertRedirect('/projects/ST1/board');
+        $this->actingAs(User::factory()->supervisor()->create())->post('/projects', ['name' => 'Spv', 'category_code_id' => $this->categoryId('SP')])->assertRedirect('/projects/SP1/board');
+        $this->actingAs(User::factory()->superadmin()->create())->post('/projects', ['name' => 'Lain', 'category_code_id' => $this->categoryId('LN')])->assertRedirect('/projects/LN1/board');
     }
 
     public function test_managers_work_in_every_project_but_only_move_their_own_tasks(): void
@@ -72,7 +72,7 @@ class RolesTest extends TestCase
         User::factory()->create(['username' => 'baru']);
 
         // The sidebar lists it under "Project lain", above their own projects.
-        $this->actingAs($supervisor)->post('/projects', ['name' => 'Punya spv', 'key' => 'PS']);
+        $this->actingAs($supervisor)->post('/projects', ['name' => 'Punya spv', 'category_code_id' => $this->categoryId('PS')]);
         $this->actingAs($supervisor)->get('/')->assertOk()
             ->assertSeeInOrder(['Project lain', 'Demo', 'Project saya', 'Punya spv']);
         // Staff never get that section.
@@ -94,15 +94,15 @@ class RolesTest extends TestCase
     public function test_staff_only_see_their_projects_and_manage_the_ones_they_own(): void
     {
         $staff = User::factory()->create();
-        $this->actingAs($staff)->post('/projects', ['name' => 'Milik staff', 'key' => 'MS'])->assertRedirect('/projects/MS/board');
+        $this->actingAs($staff)->post('/projects', ['name' => 'Milik staff', 'category_code_id' => $this->categoryId('MS')])->assertRedirect('/projects/MS1/board');
         User::factory()->create(['username' => 'teman']);
 
         // Owner: manages members and the project itself...
-        $this->actingAs($staff)->post('/projects/MS/members', ['member' => 'teman'])->assertRedirect();
-        $this->actingAs($staff)->put('/projects/MS', ['name' => 'Diganti'])->assertRedirect();
-        $this->actingAs($staff)->post('/projects/MS/tasks', ['title' => 'T', 'type' => 'task', 'priority' => 'medium', 'status' => 'todo'])->assertRedirect();
+        $this->actingAs($staff)->post('/projects/MS1/members', ['member' => 'teman'])->assertRedirect();
+        $this->actingAs($staff)->put('/projects/MS1', ['name' => 'Diganti'])->assertRedirect();
+        $this->actingAs($staff)->post('/projects/MS1/tasks', ['title' => 'T', 'type' => 'task', 'priority' => 'medium', 'status' => 'todo'])->assertRedirect();
         // ...but deleting tasks is for supervisors.
-        $this->actingAs($staff)->delete('/projects/MS/tasks/1')->assertForbidden();
+        $this->actingAs($staff)->delete('/projects/MS1/tasks/1')->assertForbidden();
 
         // Someone else's project stays hidden.
         $this->project(User::factory()->create());

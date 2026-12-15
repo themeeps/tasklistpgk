@@ -29,7 +29,7 @@ class UserController extends Controller
                     ->orWhereLike('email', "%{$search}%"));
             })
             ->when(UserRole::tryFrom((string) ($filters['role'] ?? '')), fn ($q, UserRole $role) => $q->where('role', $role))
-            ->orderBy('name')
+            ->orderByDesc('id')
             ->paginate(25)
             ->withQueryString();
 

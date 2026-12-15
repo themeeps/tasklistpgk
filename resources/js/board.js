@@ -50,7 +50,9 @@ export function initBoard(board) {
                         status: target.dataset.status,
                         order,
                     });
-                    card.querySelector('.task-key')?.classList.toggle('done', ['done', 'take_out'].includes(target.dataset.status));
+                    const key = card.querySelector('.task-key');
+                    key?.classList.toggle('done', target.dataset.status === 'done');
+                    key?.classList.toggle('take-out', target.dataset.status === 'take_out');
                 } catch (error) {
                     alert('Gagal memindahkan task. Halaman akan dimuat ulang.');
                     window.location.reload();

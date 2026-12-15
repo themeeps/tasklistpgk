@@ -71,9 +71,10 @@ class Task extends Model
         return $this->belongsTo(User::class, 'reporter_id')->withDefault(['name' => 'User dihapus']);
     }
 
+    /** Newest comment first. */
     public function comments(): HasMany
     {
-        return $this->hasMany(Comment::class)->oldest();
+        return $this->hasMany(Comment::class)->orderByDesc('id');
     }
 
     /** Jira-style key such as "TL-12". */

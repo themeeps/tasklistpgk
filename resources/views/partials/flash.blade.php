@@ -1,8 +1,5 @@
-@foreach(['success' => 'success', 'error' => 'danger'] as $key => $color)
-    @if(session($key))
-        <div class="alert alert-{{ $color }} alert-dismissible fade show" role="alert" data-autohide>
-            {{ session($key) }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
-        </div>
-    @endif
-@endforeach
+{{-- Flash messages, shown as SweetAlert2 popups by resources/js/flash.js --}}
+@php($flash = collect(['success', 'error'])->mapWithKeys(fn ($key) => [$key => session($key)])->filter())
+@if($flash->isNotEmpty())
+    <script type="application/json" id="flash-messages">@json($flash)</script>
+@endif

@@ -29,6 +29,7 @@ Dokumen ini ditujukan untuk developer yang akan menjalankan atau mengembangkan a
 | Database | PostgreSQL 18 |
 | Tampilan | Blade + Bootstrap 5.3, Bootstrap Icons, font Inter |
 | Drag & drop board | SortableJS |
+| Notifikasi (pesan berhasil/gagal) | SweetAlert2 |
 | Build CSS/JS | Vite 7 (Node.js) |
 | Test | PHPUnit (feature test Laravel) |
 
@@ -133,16 +134,18 @@ Setelah itu, user lain dibuat dan role-nya diatur dari halaman **Kelola user** d
 - **Ubah password**: setiap user (semua role) bisa mengganti password-nya sendiri lewat menu user di kiri bawah sidebar (ikon ⋮) → **Ubah password**. Wajib memasukkan password saat ini; password baru minimal 8 karakter, diulang dua kali, dan harus berbeda dari yang lama. Setelah diganti, "Ingat saya" di browser lain tidak berlaku lagi. User yang lupa password-nya meminta superadmin menggantinya lewat **Kelola user → Edit**.
 - **Role**: setiap user punya satu role (Superadmin, Manager, Supervisor, atau Staff) yang menentukan hak aksesnya. Lihat [bagian 4](#4-hak-akses).
 - **Kelola user** (khusus superadmin): tambah user baru (nama, username, email, role, password), edit user (termasuk ganti password; kosongkan jika tidak diganti), hapus user, daftar semua user dengan pencarian dan filter role, ringkasan jumlah user per role, dan pengubahan role langsung dari tabel.
+- **Kode kategori** (khusus superadmin, menu di sidebar): daftar kode kategori project, misalnya `NET` = Networking, `DEV` = Developing. Tambah, ubah, dan hapus kode (kode yang masih dipakai project tidak bisa dihapus). Kode berisi 2–6 huruf tanpa angka.
 - **Project**
-  - Punya nama, deskripsi, dan **kode** 2–10 karakter, misalnya `WTO`. Kode tidak bisa diubah setelah project dibuat.
-  - Task diberi nomor berurutan dengan awalan kode: `WTO-1`, `WTO-2`, dan seterusnya. Nomor yang sudah dipakai tidak pernah dipakai ulang, walaupun task-nya dihapus.
+  - Punya nama, deskripsi, dan **kode**. Saat membuat project, kode kategori dipilih dari dropdown (isi tabel `category_code`), lalu kode project dibuat otomatis: kode kategori + nomor urut, misalnya `NET1`, `NET2`, `DEV1`. Form menampilkan kode yang akan didapat sebelum disimpan. Di tab **Pengaturan**, pemilik project (atau superadmin) bisa mengganti kode kategori, juga hanya dari dropdown; kode project lalu dibuat ulang dengan nomor urut berikutnya (misalnya `AO` → `NET3`) dan semua nomor task ikut berubah (`NET3-1`, ...). Form menampilkan kode barunya dan meminta konfirmasi, karena link lama ke project itu tidak berlaku lagi dan sebutan seperti "AO-3" di komentar/catatan tidak ikut berubah. Menyimpan tanpa mengganti kategori tidak mengubah kode. Mengubah isi tabel kode kategori tidak mengubah kode project yang sudah ada. Project lama (dibuat sebelum ada kode kategori) tetap memakai kodenya sampai diberi kategori.
+  - Task diberi nomor berurutan dengan awalan kode: `NET1-1`, `NET1-2`, dan seterusnya. Nomor yang sudah dipakai tidak pernah dipakai ulang, walaupun task-nya dihapus.
   - Anggota ditambahkan dari tab Pengaturan: ketik nama, username, atau email, lalu pilih dari daftar saran yang muncul (hanya user yang belum menjadi anggota). Siapa yang boleh mengelola anggota, mengubah, atau menghapus project dijelaskan di [bagian 4](#4-hak-akses).
   - Halaman **Semua project** bisa difilter: cari nama atau kode, pemilik, progres (masih ada task terbuka / semua task selesai / belum ada task), dan keanggotaan (Project saya / Project lain; khusus Superadmin, Manager, dan Supervisor).
 - **Board kanban**
   - Lima kolom: To Do, In Progress, In Review, Done, dan Take Out. **Take Out** untuk task yang dibatalkan: tidak dihitung sebagai task terbuka atau terlambat, dan tidak ikut dalam persentase progres project.
   - Kartu bisa digeser ke kolom lain atau diurutkan ulang. Perubahan langsung tersimpan.
   - Garis warna di tepi kiri kartu menunjukkan prioritas. Tenggat yang sudah lewat ditandai merah.
-- **Backlog**: tabel semua task. Tersedia pencarian (judul, deskripsi, atau nomor seperti `WTO-12`), filter status/tipe/prioritas/assignee (task ikut tampil jika orang itu salah satu assignee-nya), dan pembagian halaman per 25 task.
+  - Task yang sudah Done diberi centang hijau di samping kodenya (juga di Backlog). Kode task Take Out dicoret.
+- **Backlog**: tabel semua task, nomor terbaru di atas (apa pun statusnya). Tersedia pencarian (judul, deskripsi, atau nomor seperti `NET1-12`), filter status/tipe/prioritas/assignee (task ikut tampil jika orang itu salah satu assignee-nya), dan pembagian halaman per 25 task.
   - Filter dibuka lewat tombol **Filter** yang memunculkan popup, sama seperti halaman Semua project. Filter yang aktif tampil sebagai chip di samping tombol; klik chip untuk menghapus filter itu saja, atau **Reset semua**. Board memakai popup yang sama, tanpa filter status (status sudah terlihat dari kolom).
 - **Task**
   - Tipe: Task, Bug, Submission, atau Request User.
@@ -151,10 +154,11 @@ Setelah itu, user lain dibuat dan role-nya diatur dari halaman **Kelola user** d
   - Juga punya reporter, tenggat, deskripsi, dan komentar.
   - **Catatan**: satu catatan bersama per task, tampil di samping komentar di halaman detail task. Komentar untuk diskusi, catatan untuk info yang terus diperbarui (progres, kendala, link penting). Bisa diubah oleh siapa saja yang boleh mengedit task; nama dan waktu perubahan terakhir ditampilkan.
   - **Riwayat catatan**: setiap kali catatan disimpan (dan isinya berubah), tercatat siapa yang mengubah, kapan, dan baris mana yang ditambah (hijau, `+`) atau dihapus (merah dicoret, `-`) dibanding versi sebelumnya. Baris yang diedit tampil sebagai satu baris dihapus lalu satu baris ditambah. Halaman task menampilkan 10 perubahan terakhir.
+- **Urutan daftar**: yang terbaru dibuat selalu paling atas: project (sidebar, Semua project, dashboard), task (dashboard, backlog, kartu baru di board), komentar, riwayat catatan, user, anggota di Pengaturan, dan kode kategori. Kartu board yang digeser manual tetap di posisinya. Pilihan di form dan filter (assignee, pemilik, kode kategori) tetap urut abjad.
 - **Dashboard**:
   - sapaan "Halo, {nama}" disertai role user (Superadmin/Manager/Supervisor/Staff);
   - statistik: task terbuka, lewat tenggat, selesai minggu ini, dan jumlah project;
-  - daftar task yang ditugaskan ke saya (tidak tampil untuk Manager);
+  - daftar task terbuka yang ditugaskan ke saya, lengkap dengan tanggal dibuat (tidak tampil untuk Manager). Dimuat 10 task dulu; tinggi card dibatasi (`.task-scroll` di app.css) dan 10 berikutnya dimuat otomatis saat isi card digulir ke bawah. Tombol **Terbaru** / **Terlama** mengatur urutannya menurut waktu dibuat (`?sort=oldest` untuk terlama; bawaan: terbaru);
   - progres setiap project (untuk Manager tampil selebar halaman, tersusun beberapa kolom).
 
 ## 4. Hak akses
@@ -225,6 +229,7 @@ app/
   Http/
     Controllers/
       Admin/UserController.php  halaman Kelola user: tambah, edit, hapus, ubah role (superadmin)
+      Admin/CategoryCodeController.php  halaman Kode kategori: tambah, ubah, hapus (superadmin)
       Auth/AuthController.php   login (email/username), logout
       Auth/PasswordController.php  ubah password sendiri (semua user)
       DashboardController.php    halaman dashboard + statistik
@@ -242,9 +247,10 @@ app/
 
 database/
   migrations/            tabel projects, project_user, tasks, comments, kolom username & role,
-                         riwayat task/komentar tetap ada saat user dihapus, task_user (multi-assignee)
+                         riwayat task/komentar tetap ada saat user dihapus, task_user (multi-assignee),
+                         catatan + riwayatnya, category_code (kode kategori project)
   seeders/DatabaseSeeder.php   data contoh
-  db_itms.sql            struktur tabel + akun superadmin dalam format PostgreSQL
+  db_itms.sql            struktur tabel + akun superadmin + contoh kode kategori (NET, DEV) dalam format PostgreSQL
   db_itms.backup         isi yang sama dengan db_itms.sql, format Custom untuk Restore di pgAdmin
   backup-db.ps1          membuat ulang db_itms.backup dari db_itms.sql
 
@@ -252,6 +258,8 @@ resources/
   css/app.css            tema (warna, sidebar, board, kartu, halaman login)
   js/app.js              inisialisasi Bootstrap, konfirmasi hapus, notifikasi
   js/board.js            drag & drop board (SortableJS)
+  js/flash.js            pesan berhasil/gagal (session flash) sebagai popup SweetAlert2: berhasil = toast di atas tengah (menutup sendiri), gagal = dialog di tengah layar
+  js/load-more.js        memuat 10 task berikutnya di dashboard saat scroll (infinite scroll)
   js/member-picker.js    saran user saat mengetik di "Tambah anggota"
   views/
     layouts/app.blade.php     layout utama dengan sidebar
@@ -259,6 +267,7 @@ resources/
     admin/users/index.blade.php   halaman Kelola user
     admin/users/create.blade.php  form tambah user
     admin/users/edit.blade.php    form edit user + hapus user
+    admin/category-codes/index.blade.php  halaman Kode kategori (tambah + ubah langsung di tabel)
     auth/                     login, ubah password
     dashboard.blade.php
     projects/                 index, create, edit (pengaturan), board
@@ -301,10 +310,13 @@ users ──< project_user >── projects ──< tasks ──< comments
 | Kolom | Keterangan |
 |---|---|
 | `name` | Nama project |
-| `key` | Kode unik, misalnya `WTO`; dipakai di URL dan nomor task |
+| `key` | Kode unik, misalnya `NET1` (kode kategori + nomor urut); dipakai di URL dan nomor task |
+| `category_code_id` | Kode kategori (→ category_code); kosong untuk project lama. Kode yang masih dipakai tidak bisa dihapus |
 | `description` | Opsional |
 | `owner_id` | Pemilik (→ users) |
 | `task_counter` | Nomor task terakhir yang pernah dibuat |
+
+**category_code** (kode kategori project): `id`, `code` (unik, 2–6 huruf, misalnya `NET`), `full_code` (nama lengkap, misalnya `Networking`).
 
 **project_user**: `project_id`, `user_id` (pasangan unik).
 
@@ -322,7 +334,7 @@ users ──< project_user >── projects ──< tasks ──< comments
 | `status` | `todo` / `in_progress` / `in_review` / `done` / `take_out` (dibatalkan) |
 | `reporter_id` | → users, pembuat task (kosong jika user-nya dihapus) |
 | `due_date` | Tenggat, opsional |
-| `position` | Urutan kartu di dalam kolom board |
+| `position` | Urutan kartu di dalam kolom board (terkecil di atas, boleh negatif; task baru mendapat nilai terkecil - 1) |
 
 **task_user** (assignee task): `task_id`, `user_id` (pasangan unik). Satu task bisa punya banyak baris; tanpa baris berarti belum di-assign. Ikut terhapus jika task atau user-nya dihapus.
 
@@ -357,12 +369,15 @@ Semua rute selain login wajib login. Rute di dalam `/projects/{project}` hanya u
 | POST | `/logout` | Keluar |
 | GET/PUT | `/password` | Form dan simpan ubah password sendiri (dibatasi 6 kali per menit) |
 | GET | `/` | Dashboard |
+| GET | `/dashboard/tasks` | 10 task berikutnya untuk daftar "Ditugaskan ke saya" (JSON, dipanggil saat scroll) |
 | GET | `/users` | Kelola user (superadmin) |
 | GET | `/users/create` | Form tambah user (superadmin) |
 | POST | `/users` | Simpan user baru (superadmin) |
 | GET | `/users/{id}/edit` | Form edit user (superadmin) |
 | PUT | `/users/{id}` | Simpan perubahan user (superadmin) |
 | DELETE | `/users/{id}` | Hapus user (superadmin) |
+| GET/POST | `/category-codes` | Daftar dan tambah kode kategori (superadmin) |
+| PUT/DELETE | `/category-codes/{id}` | Ubah dan hapus kode kategori (superadmin) |
 | PATCH | `/users/{id}/role` | Ubah role user (superadmin) |
 | GET | `/projects` | Daftar project |
 | GET/POST | `/projects/create`, `/projects` | Buat project |
@@ -378,7 +393,7 @@ Semua rute selain login wajib login. Rute di dalam `/projects/{project}` hanya u
 | PUT | `/projects/{key}/tasks/{nomor}/notes` | Simpan catatan task |
 | POST/DELETE | `/projects/{key}/tasks/{nomor}/comments[/{id}]` | Tambah/hapus komentar |
 
-URL memakai **kode project** dan **nomor task**, misalnya `/projects/WTO/tasks/4` untuk task `WTO-4`. Task selalu dicari di dalam project yang ada di URL (*scoped binding*), jadi `/projects/AAA/tasks/1` tidak akan pernah membuka task milik project lain.
+URL memakai **kode project** dan **nomor task**, misalnya `/projects/NET1/tasks/4` untuk task `NET1-4`. Task selalu dicari di dalam project yang ada di URL (*scoped binding*), jadi `/projects/AAA/tasks/1` tidak akan pernah membuka task milik project lain.
 
 Daftar lengkap: `php artisan route:list --except-vendor`.
 
@@ -387,6 +402,10 @@ Daftar lengkap: `php artisan route:list --except-vendor`.
 ### Nomor task
 
 `Project::createTask()` di [app/Models/Project.php](../app/Models/Project.php) mengunci baris project (`lockForUpdate`) di dalam transaksi, menaikkan `task_counter`, lalu memakai angka itu sebagai nomor task. Dengan begitu, dua orang yang membuat task bersamaan tidak akan mendapat nomor yang sama, dan nomor yang sudah dipakai tidak pernah muncul lagi.
+
+### Kode project
+
+`ProjectController@store` mengunci baris kode kategori yang dipilih (`lockForUpdate`), lalu `CategoryCode::nextProjectKey()` di [app/Models/CategoryCode.php](../app/Models/CategoryCode.php) mencari kode project `NET` + angka yang terbesar dan menambah 1. Kalau `NET1` dan `NET3` ada, project berikutnya `NET4`. Kode kategori hanya boleh huruf supaya angka di belakangnya selalu jelas nomor urut.
 
 ### Drag & drop board
 
@@ -401,12 +420,12 @@ Daftar lengkap: `php artisan route:list --except-vendor`.
 
 ### Pencarian
 
-Pencarian memakai `whereLike`, sehingga huruf besar dan kecil tidak dibedakan, termasuk di PostgreSQL. Ketikan `12` atau `WTO-12` juga mencocokkan nomor task.
+Pencarian memakai `whereLike`, sehingga huruf besar dan kecil tidak dibedakan, termasuk di PostgreSQL. Ketikan `12` atau `NET1-12` juga mencocokkan nomor task.
 
 ## 9. Testing
 
-Ada 41 test fitur di dua file, ditambah unit test [tests/Unit/LineDiffTest.php](../tests/Unit/LineDiffTest.php) untuk perbandingan baris riwayat catatan (dan 1 contoh unit test bawaan Laravel):
-- [tests/Feature/TasklistTest.php](../tests/Feature/TasklistTest.php): login, tidak ada halaman daftar, username, ubah password, nomor task, akses anggota, multi-assignee, drag & drop, komentar, catatan dan riwayatnya, anggota, pencarian, dan dashboard.
+Ada 45 test fitur di dua file, ditambah unit test [tests/Unit/LineDiffTest.php](../tests/Unit/LineDiffTest.php) untuk perbandingan baris riwayat catatan (dan 1 contoh unit test bawaan Laravel):
+- [tests/Feature/TasklistTest.php](../tests/Feature/TasklistTest.php): login, tidak ada halaman daftar, username, ubah password, kode kategori dan kode project, nomor task, akses anggota, multi-assignee, drag & drop, komentar, catatan dan riwayatnya, anggota, pencarian, dan dashboard.
 - [tests/Feature/RolesTest.php](../tests/Feature/RolesTest.php): hak akses setiap role, halaman Kelola user, tambah, edit, dan hapus user (hanya superadmin, dengan validasi; riwayat task/komentar tetap ada), dan perintah `user:create` serta `user:role`.
 
 ```powershell

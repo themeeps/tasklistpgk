@@ -49,9 +49,18 @@
         @unless($isManager)
         <div class="col-xl-8">
             <div class="card h-100">
-                <div class="card-header d-flex align-items-center justify-content-between">
+                <div class="card-header d-flex flex-wrap align-items-center gap-2">
                     <span class="fw-semibold">Ditugaskan ke saya</span>
-                    <span class="pill pill-primary">{{ $myTasks->count() }}</span>
+                    <span class="pill pill-primary">{{ $stats['open'] }}</span>
+                    @if($stats['open'] > 1)
+                        <div class="btn-group btn-group-sm ms-auto" role="group" aria-label="Urutkan task">
+                            @foreach(['newest' => ['Terbaru', 'bi-sort-down'], 'oldest' => ['Terlama', 'bi-sort-up']] as $value => [$label, $icon])
+                                <a href="{{ route('dashboard', $value === 'newest' ? [] : ['sort' => $value]) }}"
+                                   class="btn btn-outline-primary {{ $sort === $value ? 'active' : '' }}" @if($sort === $value) aria-current="true" @endif>
+                                    <i class="bi {{ $icon }} me-1"></i>{{ $label }}</a>
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
                 @if($myTasks->isEmpty())
                     <div class="empty-state">
@@ -60,23 +69,16 @@
                         <div class="small">Tidak ada task terbuka yang ditugaskan ke Anda.</div>
                     </div>
                 @else
-                    <div class="list-group list-group-flush">
-                        @foreach($myTasks as $task)
-                            <a href="{{ route('projects.tasks.show', [$task->project, $task]) }}" class="list-group-item list-group-item-action task-row">
-                                @include('partials.type-icon', ['type' => $task->type])
-                                <div class="flex-grow-1 min-w-0" style="min-width:0">
-                                    <div class="text-truncate fw-medium">{{ $task->title }}</div>
-                                    <div class="small text-muted">
-                                        <span class="task-key">{{ $task->key_label }}</span> · {{ $task->project->name }}
-                                        @if($task->due_date)
-                                            · <span class="{{ $task->isOverdue() ? 'text-danger fw-semibold' : '' }}"><i class="bi bi-calendar-event"></i> {{ $task->due_date->translatedFormat('d M') }}</span>
-                                        @endif
-                                    </div>
-                                </div>
-                                <span class="d-none d-sm-inline">@include('partials.priority-pill', ['priority' => $task->priority])</span>
-                                @include('partials.status-badge', ['status' => $task->status])
-                            </a>
-                        @endforeach
+                    <div class="task-scroll">
+                    <div class="list-group list-group-flush" id="my-tasks">
+                        @include('partials.my-task-rows', ['tasks' => $myTasks])
+                    </div>
+                    {{-- resources/js/load-more.js fetches the next 10 once this scrolls into view; a click works too --}}
+                    @if($myTasks->hasMorePages())
+                        <div class="text-center p-3 border-top">
+                            <button type="button" class="btn btn-sm btn-light" data-load-more="{{ $myTasks->nextPageUrl() }}" data-target="#my-tasks">Muat lagi</button>
+                        </div>
+                    @endif
                     </div>
                 @endif
             </div>

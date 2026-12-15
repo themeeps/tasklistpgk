@@ -43,7 +43,7 @@
                         <tr>
                             <td class="ps-3 text-nowrap">
                                 @include('partials.type-icon', ['type' => $task->type])
-                                <a href="{{ route('projects.tasks.show', [$project, $task]) }}" class="task-key text-decoration-none ms-1 {{ $task->status->isClosed() ? 'done' : '' }}">{{ $task->key_label }}</a>
+                                <a href="{{ route('projects.tasks.show', [$project, $task]) }}" class="task-key text-decoration-none ms-1 {{ $task->status->keyClass() }}">{{ $task->key_label }}</a>
                             </td>
                             <td><a href="{{ route('projects.tasks.show', [$project, $task]) }}" class="text-body text-decoration-none fw-medium">{{ $task->title }}</a></td>
                             <td>@include('partials.status-badge', ['status' => $task->status])</td>

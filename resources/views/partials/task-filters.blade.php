@@ -85,12 +85,12 @@
                 <div class="filter-section">
                     <div class="filter-label">Tipe</div>
                     <div class="row g-2">
-                        <div class="col-6 col-sm-3">
+                        <div class="col-6 col-sm-4">
                             <input type="radio" class="btn-check" name="type" id="tf-type-all" value="" @checked($current('type') === '')>
                             <label class="filter-option" for="tf-type-all"><i class="bi bi-grid text-muted"></i> Semua</label>
                         </div>
                         @foreach(TaskType::cases() as $type)
-                            <div class="col-6 col-sm-3">
+                            <div class="col-6 col-sm-4">
                                 <input type="radio" class="btn-check" name="type" id="tf-type-{{ $type->value }}" value="{{ $type->value }}" @checked($current('type') === $type->value)>
                                 <label class="filter-option" for="tf-type-{{ $type->value }}">@include('partials.type-icon', ['type' => $type]) {{ $type->label() }}</label>
                             </div>

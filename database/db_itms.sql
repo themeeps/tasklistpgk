@@ -11,7 +11,7 @@
 --   GANTI password ini setelah login pertama.
 -- =====================================================================
 
-DROP TABLE IF EXISTS comments, task_note_revisions, task_user, tasks, project_user, projects, sessions, password_reset_tokens,
+DROP TABLE IF EXISTS comments, task_note_revisions, task_user, tasks, project_user, projects, category_code, sessions, password_reset_tokens,
     cache, cache_locks, jobs, job_batches, failed_jobs, users, migrations CASCADE;
 
 -- ---------------------------------------------------------------------
@@ -108,13 +108,22 @@ CREATE TABLE failed_jobs (
 -- ---------------------------------------------------------------------
 -- Tabel aplikasi Tasklist
 -- ---------------------------------------------------------------------
+-- Kode kategori project (NET = Networking, ...); kode project = kode + nomor urut (NET1, NET2, ...)
+CREATE TABLE category_code (
+    id        BIGSERIAL PRIMARY KEY,
+    code      VARCHAR(6) NOT NULL,
+    full_code VARCHAR(100) NOT NULL,
+    CONSTRAINT category_code_code_unique UNIQUE (code)
+);
+
 CREATE TABLE projects (
     id           BIGSERIAL PRIMARY KEY,
     name         VARCHAR(255) NOT NULL,
     key          VARCHAR(10) NOT NULL,
+    category_code_id BIGINT NULL CONSTRAINT projects_category_code_id_foreign REFERENCES category_code (id) ON DELETE RESTRICT,  -- NULL = project lama
     description  TEXT NULL,
     owner_id     BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    task_counter INTEGER NOT NULL DEFAULT 0,  -- nomor task terakhir (WTO-1, WTO-2, ...)
+    task_counter INTEGER NOT NULL DEFAULT 0,  -- nomor task terakhir (NET1-1, NET1-2, ...)
     created_at   TIMESTAMP(0) WITHOUT TIME ZONE NULL,
     updated_at   TIMESTAMP(0) WITHOUT TIME ZONE NULL,
     CONSTRAINT projects_key_unique UNIQUE (key)
@@ -195,13 +204,21 @@ INSERT INTO migrations (id, migration, batch) VALUES
     (8, '2026_12_08_000003_keep_history_when_user_deleted', 1),
     (9, '2026_12_11_000001_create_task_user_table', 1),
     (10, '2026_12_14_000001_add_notes_to_tasks_table', 1),
-    (11, '2026_12_14_000002_create_task_note_revisions_table', 1);
+    (11, '2026_12_14_000002_create_task_note_revisions_table', 1),
+    (12, '2026_12_15_000001_create_category_code_table', 1),
+    (13, '2026_12_15_000002_sort_todo_cards_newest_first', 1);
 
 -- Satu akun superadmin. Password awal: "password" (hash bcrypt) - ganti setelah login pertama.
 -- Tidak ada pendaftaran mandiri: user lain dibuat superadmin di menu Kelola user -> Tambah user.
 INSERT INTO users (id, name, username, role, email, email_verified_at, password, created_at, updated_at) VALUES
     (1, 'Ali Akbar', 'ali', 'superadmin', 'ali@pgk.local', '2026-12-07 01:12:15', '$2y$12$Bco6vnjA40KKpK9sgbSUnuFqajdjstePuDODUjpHSQJdrzC9AEmXq', '2026-12-07 01:12:15', '2026-12-07 01:12:15');
 
+-- Contoh kode kategori; tambah/ubah di menu Kode kategori.
+INSERT INTO category_code (id, code, full_code) VALUES
+    (1, 'NET', 'Networking'),
+    (2, 'DEV', 'Developing');
+
 -- Karena id diisi manual, penghitung id (sequence) dimajukan agar data baru tidak bentrok.
 SELECT setval(pg_get_serial_sequence('migrations',   'id'), (SELECT MAX(id) FROM migrations));
 SELECT setval(pg_get_serial_sequence('users',        'id'), (SELECT MAX(id) FROM users));
+SELECT setval(pg_get_serial_sequence('category_code', 'id'), (SELECT MAX(id) FROM category_code));

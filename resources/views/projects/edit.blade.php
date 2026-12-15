@@ -17,7 +17,7 @@
                     <p class="small text-muted mb-0"><i class="bi bi-lock me-1"></i>Hanya pemilik project yang bisa mengubah detail project.</p>
                 </div>
             @else
-            <form method="POST" action="{{ route('projects.update', $project) }}" class="card card-body p-4">
+            <form method="POST" action="{{ route('projects.update', $project) }}" class="card card-body p-4" id="project-form">
                 @csrf @method('PUT')
                 <h2 class="h6 mb-3">Detail project</h2>
                 <div class="mb-3">
@@ -27,8 +27,24 @@
                     @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">Kode</label>
-                    <input type="text" value="{{ $project->key }}" class="form-control" disabled style="max-width: 10rem">
+                    <label for="category_code_id" class="form-label">Kode</label>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="badge text-bg-light border fs-6 fw-semibold" title="Kode project saat ini">{{ $project->key }}</span>
+                        <select id="category_code_id" name="category_code_id" @required($project->category_code_id)
+                                data-current-key="{{ $project->key }}"
+                                class="form-select @error('category_code_id') is-invalid @enderror" style="max-width: 22rem">
+                            @unless($project->category_code_id)
+                                <option value="">Tanpa kategori (kode lama {{ $project->key }})</option>
+                            @endunless
+                            @foreach($categories as $category)
+                                <option value="{{ $category->id }}"
+                                        data-next-key="{{ $category->id === $project->category_code_id ? $project->key : $category->nextProjectKey() }}"
+                                        @selected((int) old('category_code_id', $project->category_code_id) === $category->id)>{{ $category->code }} — {{ $category->full_code }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @error('category_code_id')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                    <div class="form-text" id="key-preview">Ganti kode kategori untuk mengubah kode project; nomornya dibuat otomatis.</div>
                 </div>
                 <div class="mb-3">
                     <label for="description" class="form-label">Deskripsi</label>
@@ -37,6 +53,28 @@
                 </div>
                 <div><button class="btn btn-primary">Simpan</button></div>
             </form>
+            <script>
+                (() => {
+                    const form = document.getElementById('project-form');
+                    const select = document.getElementById('category_code_id');
+                    const preview = document.getElementById('key-preview');
+                    const currentKey = select.dataset.currentKey;
+                    const newKey = () => select.selectedOptions[0]?.dataset.nextKey || currentKey;
+                    const show = () => {
+                        preview.innerHTML = newKey() === currentKey
+                            ? 'Ganti kode kategori untuk mengubah kode project; nomornya dibuat otomatis.'
+                            : `Kode project akan berubah: <strong>${currentKey}</strong> → <strong>${newKey()}</strong>, task-nya jadi <strong>${newKey()}-1</strong>, <strong>${newKey()}-2</strong>, … Link lama ke project ini tidak berlaku lagi.`;
+                        preview.classList.toggle('text-warning-emphasis', newKey() !== currentKey);
+                    };
+                    select.addEventListener('change', show);
+                    show();
+                    form.addEventListener('submit', (event) => {
+                        if (newKey() !== currentKey && !confirm(`Ubah kode project ${currentKey} menjadi ${newKey()}? Semua nomor task ikut berubah dan link lama tidak berlaku lagi.`)) {
+                            event.preventDefault();
+                        }
+                    });
+                })();
+            </script>
             @endcannot
 
             @can('delete', $project)

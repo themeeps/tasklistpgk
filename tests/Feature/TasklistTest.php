@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\TaskStatus;
+use App\Models\CategoryCode;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
@@ -106,12 +107,61 @@ class TasklistTest extends TestCase
         $user = User::factory()->create();   // staff
 
         $this->actingAs($user)
-            ->post('/projects', ['name' => 'Website', 'key' => 'web'])
-            ->assertRedirect('/projects/WEB/board');
+            ->post('/projects', ['name' => 'Website', 'category_code_id' => $this->categoryId('WEB')])
+            ->assertRedirect('/projects/WEB1/board');
 
-        $project = Project::where('key', 'WEB')->firstOrFail();
+        $project = Project::where('key', 'WEB1')->firstOrFail();
         $this->assertTrue($project->isOwner($user));
         $this->assertTrue($project->hasMember($user));
+    }
+
+    public function test_project_key_comes_from_category_code_plus_running_number(): void
+    {
+        $admin = User::factory()->superadmin()->create();
+        $staff = User::factory()->create();
+
+        // Superadmins manage the codes; others cannot.
+        $this->actingAs($staff)->get('/category-codes')->assertForbidden();
+        $this->actingAs($admin)->post('/category-codes', ['code' => 'net', 'full_code' => 'Networking'])->assertRedirect();
+        $this->actingAs($admin)->post('/category-codes', ['code' => 'N3T', 'full_code' => 'Angka'])->assertSessionHasErrors('code');
+        $net = CategoryCode::where('code', 'NET')->firstOrFail();
+
+        $this->actingAs($staff)->get('/projects/create')->assertOk()->assertSee('NET — Networking')->assertSee('data-next-key="NET1"', false);
+        $this->actingAs($staff)->post('/projects', ['name' => 'Jaringan kantor', 'category_code_id' => $net->id])->assertRedirect('/projects/NET1/board');
+        $this->actingAs($staff)->post('/projects', ['name' => 'Jaringan gudang', 'category_code_id' => $net->id])->assertRedirect('/projects/NET2/board');
+        $this->actingAs($staff)->post('/projects', ['name' => 'Tanpa kode'])->assertSessionHasErrors('category_code_id');
+        $this->assertSame($net->id, Project::where('key', 'NET2')->value('category_code_id'));
+
+        // A code in use stays; an unused one can go.
+        $this->actingAs($admin)->delete("/category-codes/{$net->id}")->assertSessionHas('error');
+        $this->assertModelExists($net);
+        $dev = CategoryCode::create(['code' => 'DEV', 'full_code' => 'Developing']);
+        $this->actingAs($admin)->delete("/category-codes/{$dev->id}")->assertSessionHas('success');
+        $this->assertModelMissing($dev);
+    }
+
+    public function test_project_code_can_only_be_changed_to_another_category_code(): void
+    {
+        $owner = User::factory()->create();
+        $project = $this->projectFor($owner, 'AO');   // made before category codes: no category
+        $project->createTask(['title' => 'Satu', 'reporter_id' => $owner->id]);
+        $net = CategoryCode::create(['code' => 'NET', 'full_code' => 'Networking']);
+        Project::create(['name' => 'Lain', 'key' => 'NET1', 'category_code_id' => $net->id, 'owner_id' => $owner->id]);
+
+        // Saving without a category keeps the old code; typing a key is ignored.
+        $this->actingAs($owner)->put('/projects/AO', ['name' => 'Arwana', 'key' => 'XYZ'])->assertRedirect('/projects/AO/settings');
+        $this->actingAs($owner)->get('/projects/AO/settings')->assertOk()->assertSee('Tanpa kategori (kode lama AO)')->assertSee('data-next-key="NET2"', false);
+
+        // Picking a category gives the next number; the tasks follow.
+        $this->actingAs($owner)->put('/projects/AO', ['name' => 'Arwana', 'category_code_id' => $net->id])
+            ->assertRedirect('/projects/NET2/settings')->assertSessionHas('success', fn ($m) => str_contains($m, 'dari AO menjadi NET2'));
+        $this->assertSame('NET2-1', $project->fresh()->tasks()->first()->key_label);
+        $this->actingAs($owner)->get('/projects/AO/board')->assertNotFound();
+
+        // Saving again with the same category, or without one, keeps NET2.
+        $this->actingAs($owner)->put('/projects/NET2', ['name' => 'Arwana 2', 'category_code_id' => $net->id])->assertRedirect('/projects/NET2/settings');
+        $this->actingAs($owner)->put('/projects/NET2', ['name' => 'Arwana 2'])->assertRedirect('/projects/NET2/settings');
+        $this->assertSame($net->id, $project->fresh()->category_code_id);
     }
 
     public function test_tasks_get_sequential_numbers_that_are_never_reused(): void
@@ -238,6 +288,40 @@ class TasklistTest extends TestCase
         $this->actingAs($user)->patchJson('/projects/TL/tasks/3/move', ['status' => 'todo', 'order' => [3, 1]])->assertOk();
         $todo = $project->tasks()->where('status', 'todo')->orderBy('position')->pluck('number')->all();
         $this->assertSame([3, 1], $todo);
+    }
+
+    public function test_lists_show_the_newest_first(): void
+    {
+        $admin = User::factory()->superadmin()->create(['name' => 'Admin']);
+        $project = $this->projectFor($admin);
+        Project::create(['name' => 'Aaa lama', 'key' => 'AA', 'owner_id' => $admin->id])->members()->attach($admin->id);
+        Project::create(['name' => 'Zzz baru', 'key' => 'ZZ', 'owner_id' => $admin->id])->members()->attach($admin->id);
+        // The older task is due first, and the newest is already done: neither changes the order.
+        $project->createTask($this->taskData(['title' => 'Task lama', 'due_date' => today(), 'assignee_ids' => [$admin->id], 'reporter_id' => $admin->id]));
+        $project->createTask($this->taskData(['title' => 'Task tengah', 'assignee_ids' => [$admin->id], 'reporter_id' => $admin->id]));
+        $done = $project->createTask($this->taskData(['title' => 'Task selesai', 'reporter_id' => $admin->id]));
+
+        $this->actingAs($admin)->get('/projects/TL/board')->assertViewHas('tasks', fn ($t) => $t['todo']->pluck('number')->all() === [3, 2, 1]);
+        $done->update(['status' => 'done']);
+        $this->actingAs($admin)->get('/projects/TL/tasks')->assertViewHas('tasks', fn ($t) => $t->pluck('number')->all() === [3, 2, 1]);
+        $this->actingAs($admin)->get('/')
+            ->assertViewHas('myTasks', fn ($t) => $t->pluck('number')->all() === [2, 1])
+            ->assertViewHas('projects', fn ($p) => $p->pluck('key')->all() === ['ZZ', 'AA', 'TL']);
+        $this->actingAs($admin)->get('/projects')->assertViewHas('projects', fn ($p) => $p->pluck('key')->all() === ['ZZ', 'AA', 'TL']);
+
+        foreach (['Komentar pertama', 'Komentar kedua'] as $body) {
+            $this->actingAs($admin)->post('/projects/TL/tasks/1/comments', ['body' => $body]);
+        }
+        $this->actingAs($admin)->get('/projects/TL/tasks/1')->assertSeeInOrder(['Komentar kedua', 'Komentar pertama']);
+
+        $newest = User::factory()->create(['name' => 'Zaki']);
+        $project->members()->attach($newest->id);
+        $this->actingAs($admin)->get('/users')->assertViewHas('users', fn ($u) => $u->first()->is($newest));
+        $this->actingAs($admin)->get('/projects/TL/settings')->assertViewHas('project', fn ($p) => $p->members->first()->is($newest));
+
+        $this->categoryId('AAA');
+        $this->categoryId('ZZZ');
+        $this->actingAs($admin)->get('/category-codes')->assertViewHas('categories', fn ($c) => $c->pluck('code')->all() === ['ZZZ', 'AAA']);
     }
 
     public function test_members_can_comment_and_only_author_or_owner_can_delete(): void
@@ -371,6 +455,44 @@ class TasklistTest extends TestCase
         $this->actingAs($user)->get('/')->assertOk()->assertSee('Tugas terbuka')->assertDontSee('Tugas selesai');
     }
 
+    public function test_dashboard_loads_my_tasks_ten_at_a_time(): void
+    {
+        $user = User::factory()->create();
+        $project = $this->projectFor($user);
+        foreach (range(1, 23) as $i) {
+            $project->createTask($this->taskData(['title' => "Tugas {$i}", 'assignee_ids' => [$user->id], 'reporter_id' => $user->id]));
+        }
+        $numbers = function (string $html): array {
+            preg_match_all('/>TL-(\d+)</', $html, $m);
+
+            return array_map('intval', $m[1]);
+        };
+
+        $page = $this->actingAs($user)->get('/')->assertOk()->assertSee('Muat lagi')
+            ->assertSee('Dibuat')->assertSee(now()->translatedFormat('d M Y'))
+            ->assertViewHas('stats', fn ($s) => $s['open'] === 23);
+        $this->assertSame(range(23, 14), $numbers($page->getContent()));
+
+        // A task added while scrolling does not shift the following pages.
+        $project->createTask($this->taskData(['title' => 'Baru', 'assignee_ids' => [$user->id], 'reporter_id' => $user->id]));
+
+        $second = $this->getJson($page->viewData('myTasks')->nextPageUrl())->assertOk()->json();
+        $this->assertSame(range(13, 4), $numbers($second['html']));
+        $third = $this->getJson($second['next'])->assertOk()->json();
+        $this->assertSame([3, 2, 1], $numbers($third['html']));
+        $this->assertNull($third['next']);
+
+        // "Terlama" turns the order around, also for the pages loaded while scrolling.
+        $oldest = $this->actingAs($user)->get('/?sort=oldest')->assertOk()->assertSeeInOrder(['Terbaru', 'Terlama']);
+        $this->assertSame(range(1, 10), $numbers($oldest->getContent()));
+        $this->assertSame(range(11, 20), $numbers($this->getJson($oldest->viewData('myTasks')->nextPageUrl())->json('html')));
+
+        // Only the user's own tasks, and only when logged in.
+        $this->actingAs(User::factory()->create())->getJson('/dashboard/tasks')->assertOk()->assertJson(['html' => '', 'next' => null]);
+        auth()->logout();
+        $this->getJson('/dashboard/tasks')->assertUnauthorized();
+    }
+
     public function test_project_list_can_be_filtered(): void
     {
         $spv = User::factory()->supervisor()->create();
@@ -386,7 +508,7 @@ class TasklistTest extends TestCase
         $names = fn (array $query) => $this->actingAs($spv)->get('/projects?'.http_build_query($query))
             ->assertOk()->viewData('projects')->pluck('name')->all();
 
-        $this->assertSame(['Absensi Kantor', 'Gudang Baru', 'Website Lama'], $names([]));
+        $this->assertSame(['Gudang Baru', 'Website Lama', 'Absensi Kantor'], $names([]));
         $this->assertSame(['Absensi Kantor'], $names(['q' => 'absensi']));
         $this->assertSame(['Website Lama'], $names(['q' => 'bbb']));
         $this->assertSame(['Gudang Baru', 'Website Lama'], $names(['owner' => $budi->id]));
