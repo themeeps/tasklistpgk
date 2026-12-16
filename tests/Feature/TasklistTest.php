@@ -525,6 +525,19 @@ class TasklistTest extends TestCase
             ->assertDontSee('Keanggotaan');
     }
 
+    public function test_superadmins_appear_as_staff_in_the_member_list(): void
+    {
+        $owner = User::factory()->create();
+        $project = $this->projectFor($owner);
+        $admin = User::factory()->superadmin()->create(['name' => 'Ali Admin']);
+
+        // In the suggestions first, then as a member.
+        $this->actingAs($owner)->get('/projects/TL/settings')->assertOk()->assertSee('Ali Admin')->assertDontSee('Superadmin');
+        $project->members()->attach($admin->id);
+        $this->actingAs($owner)->get('/projects/TL/settings')->assertOk()->assertSee('Ali Admin')->assertDontSee('Superadmin');
+        $this->assertTrue($admin->fresh()->isSuperadmin());
+    }
+
     public function test_member_suggestions_list_only_people_not_yet_in_the_project(): void
     {
         $owner = User::factory()->create(['name' => 'Pemilik']);

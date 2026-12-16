@@ -103,7 +103,7 @@
                                 <div>{{ $member->name }}</div>
                                 <div class="small text-muted text-truncate">{{ '@'.$member->username }} · {{ $member->email }}</div>
                             </div>
-                            @include('partials.role-badge', ['role' => $member->role])
+                            @include('partials.role-badge', ['role' => $member->memberListRole()])
                             @if($project->isOwner($member))
                                 <span class="pill pill-secondary"><i class="bi bi-star-fill"></i>Pemilik</span>
                             @else

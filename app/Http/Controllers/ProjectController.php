@@ -118,8 +118,8 @@ class ProjectController extends Controller
                 'name' => $user->name,
                 'username' => $user->username,
                 'email' => $user->email,
-                'role' => $user->role->label(),
-                'roleColor' => $user->role->color(),
+                'role' => $user->memberListRole()->label(),
+                'roleColor' => $user->memberListRole()->color(),
                 'initials' => $user->initials(),
                 'color' => $user->avatarColor(),
             ]);

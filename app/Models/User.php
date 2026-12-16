@@ -65,6 +65,12 @@ class User extends Authenticatable
         return $this->role === UserRole::Superadmin;
     }
 
+    /** Role shown in a project's member list: superadmins appear as ordinary staff there. Display only. */
+    public function memberListRole(): UserRole
+    {
+        return $this->isSuperadmin() ? UserRole::Staff : $this->role;
+    }
+
     /** Usernames are stored lowercase so "Budi" and "budi" are the same login. */
     protected function username(): Attribute
     {
