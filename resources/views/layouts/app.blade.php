@@ -43,7 +43,7 @@
                 @forelse($sidebarOtherProjects as $navProject)
                     @php($inProject = request()->route('project')?->is($navProject))
                     <a href="{{ route('projects.board', $navProject) }}" class="sidebar-link @if($inProject) active @endif" title="{{ $navProject->name }}">
-                        <span class="project-dot" style="background: {{ $navProject->color() }}">{{ mb_substr($navProject->key, 0, 2) }}</span>
+                        <span class="project-dot" style="background: {{ $navProject->color() }}">{{ $navProject->key }}</span>
                         <span class="text-truncate">{{ $navProject->name }}</span>
                     </a>
                 @empty
@@ -63,7 +63,7 @@
             @forelse($sidebarProjects as $navProject)
                 @php($inProject = request()->route('project')?->is($navProject))
                 <a href="{{ route('projects.board', $navProject) }}" class="sidebar-link @if($inProject) active @endif" title="{{ $navProject->name }}">
-                    <span class="project-dot" style="background: {{ $navProject->color() }}">{{ mb_substr($navProject->key, 0, 2) }}</span>
+                    <span class="project-dot" style="background: {{ $navProject->color() }}">{{ $navProject->key }}</span>
                     <span class="text-truncate">{{ $navProject->name }}</span>
                 </a>
             @empty

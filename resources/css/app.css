@@ -177,7 +177,8 @@ body {
 .sidebar-link.active { background: rgba(99, 102, 241, 0.22); color: #fff; }
 .sidebar-link .bi { font-size: 1.05rem; opacity: 0.9; }
 .sidebar-link .project-dot {
-    width: 22px;
+    min-width: 2.6rem;   /* same width for DEV1 and DEV12, so the names line up; longer codes grow */
+    padding: 0 0.35rem;
     height: 22px;
     border-radius: 6px;
     font-size: 0.6rem;

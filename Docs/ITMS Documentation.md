@@ -138,12 +138,12 @@ Setelah itu, user lain dibuat dan role-nya diatur dari halaman **Kelola user** d
 - **Project**
   - Punya nama, deskripsi, dan **kode**. Saat membuat project, kode kategori dipilih dari dropdown (isi tabel `category_code`), lalu kode project dibuat otomatis: kode kategori + nomor urut, misalnya `NET1`, `NET2`, `DEV1`. Form menampilkan kode yang akan didapat sebelum disimpan. Di tab **Pengaturan**, pemilik project (atau superadmin) bisa mengganti kode kategori, juga hanya dari dropdown; kode project lalu dibuat ulang dengan nomor urut berikutnya (misalnya `AO` → `NET3`) dan semua nomor task ikut berubah (`NET3-1`, ...). Form menampilkan kode barunya dan meminta konfirmasi, karena link lama ke project itu tidak berlaku lagi dan sebutan seperti "AO-3" di komentar/catatan tidak ikut berubah. Menyimpan tanpa mengganti kategori tidak mengubah kode. Mengubah isi tabel kode kategori tidak mengubah kode project yang sudah ada. Project lama (dibuat sebelum ada kode kategori) tetap memakai kodenya sampai diberi kategori.
   - Task diberi nomor berurutan dengan awalan kode: `NET1-1`, `NET1-2`, dan seterusnya. Nomor yang sudah dipakai tidak pernah dipakai ulang, walaupun task-nya dihapus.
-  - Anggota ditambahkan dari tab Pengaturan: ketik nama, username, atau email, lalu pilih dari daftar saran yang muncul (hanya user yang belum menjadi anggota). Siapa yang boleh mengelola anggota, mengubah, atau menghapus project dijelaskan di [bagian 4](#4-hak-akses).
+  - Anggota ditambahkan dari tab Pengaturan: ketik nama, username, atau email, lalu pilih dari daftar saran yang muncul (hanya user yang belum menjadi anggota). Di daftar anggota dan saran ini, superadmin ditampilkan sebagai Staff (tampilan saja, hak aksesnya tetap). Siapa yang boleh mengelola anggota, mengubah, atau menghapus project dijelaskan di [bagian 4](#4-hak-akses).
   - Halaman **Semua project** bisa difilter: cari nama atau kode, pemilik, progres (masih ada task terbuka / semua task selesai / belum ada task), dan keanggotaan (Project saya / Project lain; khusus Superadmin, Manager, dan Supervisor).
 - **Board kanban**
   - Lima kolom: To Do, In Progress, In Review, Done, dan Take Out. **Take Out** untuk task yang dibatalkan: tidak dihitung sebagai task terbuka atau terlambat, dan tidak ikut dalam persentase progres project.
   - Kartu bisa digeser ke kolom lain atau diurutkan ulang. Perubahan langsung tersimpan.
-  - Garis warna di tepi kiri kartu menunjukkan prioritas. Tenggat yang sudah lewat ditandai merah.
+  - Garis warna di tepi kiri kartu menunjukkan prioritas. Tenggat yang sudah lewat ditandai merah; di kolom Done tanggal tenggat tidak ditampilkan (tetap ada di detail task dan Backlog).
   - Task yang sudah Done diberi centang hijau di samping kodenya (juga di Backlog). Kode task Take Out dicoret.
 - **Backlog**: tabel semua task, nomor terbaru di atas (apa pun statusnya). Tersedia pencarian (judul, deskripsi, atau nomor seperti `NET1-12`), filter status/tipe/prioritas/assignee (task ikut tampil jika orang itu salah satu assignee-nya), dan pembagian halaman per 25 task.
   - Filter dibuka lewat tombol **Filter** yang memunculkan popup, sama seperti halaman Semua project. Filter yang aktif tampil sebagai chip di samping tombol; klik chip untuk menghapus filter itu saja, atau **Reset semua**. Board memakai popup yang sama, tanpa filter status (status sudah terlihat dari kolom).
@@ -239,7 +239,7 @@ app/
     Requests/TaskRequest.php     validasi form task
     Requests/StoreUserRequest.php  validasi form tambah user
     Requests/UpdateUserRequest.php validasi form edit user
-  Models/                User, Project, Task, TaskNoteRevision (riwayat catatan), Comment
+  Models/                User, Project, CategoryCode (kode kategori), Task, TaskNoteRevision (riwayat catatan), Comment
   Support/LineDiff.php   membandingkan dua versi catatan baris per baris (riwayat catatan)
   Policies/              ProjectPolicy, TaskPolicy, CommentPolicy
   Providers/AppServiceProvider.php   superadmin (Gate::before), gate manage-users,
@@ -248,7 +248,8 @@ app/
 database/
   migrations/            tabel projects, project_user, tasks, comments, kolom username & role,
                          riwayat task/komentar tetap ada saat user dihapus, task_user (multi-assignee),
-                         catatan + riwayatnya, category_code (kode kategori project)
+                         catatan + riwayatnya, category_code (kode kategori project),
+                         pengurutan sekali jalan kartu To Do (terbaru di atas)
   seeders/DatabaseSeeder.php   data contoh
   db_itms.sql            struktur tabel + akun superadmin + contoh kode kategori (NET, DEV) dalam format PostgreSQL
   db_itms.backup         isi yang sama dengan db_itms.sql, format Custom untuk Restore di pgAdmin
@@ -272,7 +273,8 @@ resources/
     dashboard.blade.php
     projects/                 index, create, edit (pengaturan), board
     tasks/                    index (backlog), create, edit, show, _form
-    partials/                 komponen kecil: avatar, avatar assignee bertumpuk, badge (status/prioritas/role), header project, filter
+    partials/                 komponen kecil: avatar, avatar assignee bertumpuk, badge (status/prioritas/role), header project, filter,
+                              pesan berhasil/gagal (flash), baris task di dashboard (my-task-rows)
 
 routes/web.php           semua rute aplikasi
 tests/Feature/           TasklistTest.php (fitur utama), RolesTest.php (role & hak akses)
@@ -291,6 +293,7 @@ users ──< project_user >── projects ──< tasks ──< comments
 ```
 
 - Satu user bisa menjadi anggota banyak project lewat tabel `project_user`. Pemilik project juga tercatat sebagai anggota.
+- Setiap project boleh punya satu kode kategori (`projects.category_code_id` → `category_code`); satu kode bisa dipakai banyak project.
 - Menghapus project ikut menghapus task dan komentarnya.
 - Menghapus user menghapus baris `task_user` miliknya, mengosongkan `reporter_id` dan `comments.user_id` miliknya (task dan komentar tetap ada, ditampilkan sebagai "User dihapus"), dan menghapus keanggotaannya di `project_user`. Project yang ia miliki ikut terhapus (`owner_id` cascade), karena itu aplikasi menolak menghapus user yang masih memiliki project.
 
@@ -376,9 +379,9 @@ Semua rute selain login wajib login. Rute di dalam `/projects/{project}` hanya u
 | GET | `/users/{id}/edit` | Form edit user (superadmin) |
 | PUT | `/users/{id}` | Simpan perubahan user (superadmin) |
 | DELETE | `/users/{id}` | Hapus user (superadmin) |
+| PATCH | `/users/{id}/role` | Ubah role user (superadmin) |
 | GET/POST | `/category-codes` | Daftar dan tambah kode kategori (superadmin) |
 | PUT/DELETE | `/category-codes/{id}` | Ubah dan hapus kode kategori (superadmin) |
-| PATCH | `/users/{id}/role` | Ubah role user (superadmin) |
 | GET | `/projects` | Daftar project |
 | GET/POST | `/projects/create`, `/projects` | Buat project |
 | GET | `/projects/{key}` | Diarahkan ke board |
@@ -424,7 +427,7 @@ Pencarian memakai `whereLike`, sehingga huruf besar dan kecil tidak dibedakan, t
 
 ## 9. Testing
 
-Ada 45 test fitur di dua file, ditambah unit test [tests/Unit/LineDiffTest.php](../tests/Unit/LineDiffTest.php) untuk perbandingan baris riwayat catatan (dan 1 contoh unit test bawaan Laravel):
+Ada 46 test fitur di dua file, ditambah unit test [tests/Unit/LineDiffTest.php](../tests/Unit/LineDiffTest.php) untuk perbandingan baris riwayat catatan (dan 1 contoh unit test bawaan Laravel):
 - [tests/Feature/TasklistTest.php](../tests/Feature/TasklistTest.php): login, tidak ada halaman daftar, username, ubah password, kode kategori dan kode project, nomor task, akses anggota, multi-assignee, drag & drop, komentar, catatan dan riwayatnya, anggota, pencarian, dan dashboard.
 - [tests/Feature/RolesTest.php](../tests/Feature/RolesTest.php): hak akses setiap role, halaman Kelola user, tambah, edit, dan hapus user (hanya superadmin, dengan validasi; riwayat task/komentar tetap ada), dan perintah `user:create` serta `user:role`.
 
@@ -464,6 +467,9 @@ Hanya peringatan karena DBeaver berjalan dalam mode auto-commit; datanya tetap t
 
 **Perubahan CSS/JS tidak muncul**
 Jalankan `npm run build`, lalu refresh dengan `Ctrl+F5`.
+
+**Error `Vite manifest not found` atau CSS lama masih tampil di server operasional**
+Folder `public/build` tidak ikut git, jadi harus di-upload manual setiap kali CSS/JS berubah. Upload seluruh isinya (`manifest.json` dan folder `assets`) ke `public/build` di server, jangan sampai menjadi `public/build/build`.
 
 ## 12. Yang belum ada
 
